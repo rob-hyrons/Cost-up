@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Roller Shutter Cost Matrix &amp; Retail Pricing</title>
+  <title>Roller Shutter Cost Matrix, Retail &amp; Profit</title>
   <!-- SheetJS for reading Excel workbooks -->
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <style>
@@ -22,6 +22,8 @@
       --accent-soft: #f0fdfa;
       --purple: #6d28d9;
       --purple-soft: #f5f3ff;
+      --green: #15803d;
+      --green-soft: #f0fdf4;
       --amber-soft: #fffbeb;
       --amber-border: #fde68a;
       --highlight-strong: #fde68a;
@@ -182,6 +184,12 @@
       border-color: #99f6e4;
     }
 
+    .badge.green {
+      background: var(--green-soft);
+      color: var(--green);
+      border-color: #bbf7d0;
+    }
+
     .import-actions {
       display: flex;
       flex-wrap: wrap;
@@ -318,6 +326,16 @@
 
     .tab-btn.active span.tab-sub {
       color: #1d4ed8;
+    }
+
+    .tab-btn.profit-tab.active {
+      background: var(--green-soft);
+      border-color: #bbf7d0;
+      color: var(--green);
+    }
+
+    .tab-btn.profit-tab.active span.tab-sub {
+      color: #166534;
     }
 
     .sidebar-divider {
@@ -626,6 +644,11 @@
       font-size: 0.84rem;
     }
 
+    .breakdown-bar.profit-bar {
+      background: var(--green-soft);
+      border-color: #bbf7d0;
+    }
+
     .breakdown-bar.visible {
       display: flex;
     }
@@ -774,6 +797,11 @@
       transition: background 0.08s;
     }
 
+    table.matrix td.profit-cell {
+      color: var(--green);
+      font-weight: 600;
+    }
+
     table.matrix td.blank-cell {
       background: #f8fafc;
       color: #94a3b8;
@@ -814,6 +842,10 @@
     .cell-split .total {
       font-weight: 700;
       color: var(--text);
+    }
+
+    .cell-split .total.profit-val {
+      color: var(--green);
     }
 
     .cell-split .sub {
@@ -934,6 +966,10 @@
           <span>Retail and Margin</span>
           <span class="tab-sub">Net margins &amp; customer discount</span>
         </button>
+        <button id="tabProfitBtn" class="tab-btn profit-tab" type="button" data-tab="profit">
+          <span>Profit Matrix</span>
+          <span class="tab-sub">Profit per sale (£ &amp; margin %)</span>
+        </button>
 
         <div class="sidebar-divider"></div>
 
@@ -987,13 +1023,19 @@
                   <button type="button" data-retail-mode="split">Retail + Net Split</button>
                 </div>
 
+                <div id="profitModeGroup" class="segmented" role="group" aria-label="Profit display mode" style="display:none;">
+                  <button type="button" class="active" data-profit-mode="profit">Profit (£)</button>
+                  <button type="button" data-profit-mode="margin">Profit + Margin %</button>
+                  <button type="button" data-profit-mode="split">Split (Base + M&amp;C)</button>
+                </div>
+
                 <button id="toggleRefBtn" class="btn small" type="button" style="display:none;">
                   Show Motor Data
                 </button>
               </div>
             </div>
 
-            <!-- Retail & Margin Inputs -->
+            <!-- Retail & Margin Inputs (visible on Retail and Margin & Profit Matrix tabs) -->
             <div id="retailInputsWrap" class="margin-inputs-grid" style="display:none;">
               <div class="margin-field">
                 <div class="margin-field-head">
@@ -1119,7 +1161,6 @@
       const GITHUB_REPO = "Cost-up";
       const GITHUB_PAGES_BASE = "https://rob-hyrons.github.io/Cost-up/";
       const GITHUB_API_CONTENTS = `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/contents/`;
-      // Optional: set an exact Excel filename (e.g. "Cost-up.xlsx"), or leave "" to auto-detect any .xlsx in the repo
       const EXCEL_FILENAME = "";
 
       const AUTH_STORAGE_KEY = "costup_unlocked_v1";
@@ -1128,7 +1169,7 @@
       const MOTOR_TYPES = ["standard", "high speed", "high usage"];
 
       const state = {
-        activeTab: "cost",
+        activeTab: "cost", // "cost" | "retail" | "profit"
 
         workbookSource: "",
         workbookFileName: "",
@@ -1157,8 +1198,9 @@
         controls: [],
 
         selectedMotorType: "standard",
-        costMode: "total",
-        retailMode: "retail",
+        costMode: "total",     // "total" | "split" | "base"
+        retailMode: "retail",  // "retail" | "net" | "split"
+        profitMode: "profit",  // "profit" | "margin" | "split"
 
         baseMarginPct: 0,
         motorMargins: {
@@ -1204,6 +1246,7 @@
       const lookupWidth = document.getElementById("lookupWidth");
       const costModeGroup = document.getElementById("costModeGroup");
       const retailModeGroup = document.getElementById("retailModeGroup");
+      const profitModeGroup = document.getElementById("profitModeGroup");
       const retailInputsWrap = document.getElementById("retailInputsWrap");
 
       const baseMarginInput = document.getElementById("baseMarginInput");
@@ -1616,7 +1659,7 @@
         motorBadge.style.display = "inline-flex";
       }
 
-      // Process Excel ArrayBuffer (shared by GitHub auto-load and local file input)
+      // Process Excel ArrayBuffer
       function loadExcelArrayBuffer(arrayBuffer, fileName, sourceLabel) {
         showError("");
         showStatus("");
@@ -1728,7 +1771,6 @@
             targetName = EXCEL_FILENAME;
             targetUrl = `${GITHUB_PAGES_BASE}${encodeURIComponent(EXCEL_FILENAME)}?t=${Date.now()}`;
           } else {
-            // 1. Ask GitHub API for repository files
             try {
               const apiResp = await fetch(GITHUB_API_CONTENTS, {
                 headers: { "Accept": "application/vnd.github.v3+json" }
@@ -1747,11 +1789,8 @@
                   }
                 }
               }
-            } catch (apiErr) {
-              // Fallback below if GitHub API unavailable
-            }
+            } catch (apiErr) {}
 
-            // 2. Fallback: check common filenames directly on GitHub Pages
             if (!targetUrl) {
               const candidates = [
                 "Cost-up.xlsx",
@@ -1776,7 +1815,6 @@
           }
 
           if (!targetUrl) {
-            showStatus("");
             emptyStateTitle.textContent = "No Excel workbook found on GitHub yet";
             showStatus(`Ready on ${GITHUB_PAGES_BASE} — upload your .xlsx to the Cost-up repo (or import locally below).`);
             return;
@@ -1918,7 +1956,11 @@
         const mcNet = mcCost / (1 - motorMargin / 100);
         const totalNet = baseNet + mcNet;
         const retailPrice = totalNet / (1 - discount / 100);
-        const achievedMarginPct = totalNet > 0 ? ((totalNet - totalCost) / totalNet) * 100 : 0;
+
+        const baseProfit = baseNet - baseCost;
+        const mcProfit = mcNet - mcCost;
+        const totalProfit = totalNet - totalCost;
+        const achievedMarginPct = totalNet > 0 ? (totalProfit / totalNet) * 100 : 0;
 
         return {
           emptyBase: false,
@@ -1936,6 +1978,9 @@
           mcNet,
           totalNet,
           retailPrice,
+          baseProfit,
+          mcProfit,
+          totalProfit,
           achievedMarginPct
         };
       }
@@ -1999,15 +2044,22 @@
       }
 
       function updateToolbarLabels() {
+        tableSubBadge.className = "badge";
         if (state.activeTab === "cost") {
           tableHeading.textContent = "Cost Matrix (£)";
           tableSubBadge.textContent = formatTypeLabel(state.selectedMotorType);
           exportBtn.textContent = "Export Cost CSV";
-        } else {
+        } else if (state.activeTab === "retail") {
           tableHeading.textContent = "Retail & Margin Matrix (£)";
           const typeLabel = formatTypeLabel(state.selectedMotorType);
           tableSubBadge.textContent = `Base ${sanitizePct(state.baseMarginPct)}% · ${typeLabel} M&C ${getActiveMotorMarginPct()}% · Disc ${sanitizePct(state.customerDiscountPct)}%`;
           exportBtn.textContent = state.retailMode === "net" ? "Export Net CSV" : "Export Retail CSV";
+        } else {
+          tableHeading.textContent = "Profit per Sale Matrix (£)";
+          const typeLabel = formatTypeLabel(state.selectedMotorType);
+          tableSubBadge.className = "badge green";
+          tableSubBadge.textContent = `Base ${sanitizePct(state.baseMarginPct)}% · ${typeLabel} M&C ${getActiveMotorMarginPct()}% · Disc ${sanitizePct(state.customerDiscountPct)}%`;
+          exportBtn.textContent = "Export Profit CSV";
         }
       }
 
@@ -2076,7 +2128,7 @@
                 } else {
                   td.textContent = formatGBP(res.totalCost);
                 }
-              } else {
+              } else if (state.activeTab === "retail") {
                 if (state.retailMode === "net") {
                   td.textContent = formatGBP(res.totalNet);
                 } else if (state.retailMode === "split") {
@@ -2089,6 +2141,27 @@
                   `;
                 } else {
                   td.textContent = formatGBP(res.retailPrice);
+                }
+              } else {
+                // Profit Matrix tab
+                if (state.profitMode === "margin") {
+                  td.innerHTML = `
+                    <div class="cell-split">
+                      <span class="total profit-val">${formatGBP(res.totalProfit)}</span>
+                      <span class="sub">${res.achievedMarginPct.toFixed(1)}% margin</span>
+                    </div>
+                  `;
+                } else if (state.profitMode === "split") {
+                  td.innerHTML = `
+                    <div class="cell-split">
+                      <span class="total profit-val">${formatGBP(res.totalProfit)}</span>
+                      <span class="sub">Base: ${formatGBP(res.baseProfit)} + M&amp;C: ${formatGBP(res.mcProfit)}</span>
+                      <span class="ref-tag">Sale Net: ${formatGBP(res.totalNet)}</span>
+                    </div>
+                  `;
+                } else {
+                  td.classList.add("profit-cell");
+                  td.textContent = formatGBP(res.totalProfit);
                 }
               }
             }
@@ -2208,6 +2281,8 @@
           ? (res.motorNote ? `${res.motorRef} (${res.motorNote})` : res.motorRef)
           : (res.motorNote || "—");
 
+        breakdownBar.classList.toggle("profit-bar", state.activeTab === "profit");
+
         if (state.activeTab === "cost") {
           breakdownValues.innerHTML = `
             <span>Size: <strong>${height} mm × ${width} mm</strong></span>
@@ -2218,7 +2293,7 @@
             <span>Controls: <strong>${formatGBP(res.controlCost)}</strong></span>
             <span>Total Cost: <strong style="color:var(--primary); font-size:0.98rem;">${formatGBP(res.totalCost)}</strong></span>
           `;
-        } else {
+        } else if (state.activeTab === "retail") {
           breakdownValues.innerHTML = `
             <span>Size: <strong>${height} mm × ${width} mm</strong></span>
             <span>Motor Type: <strong>${formatTypeLabel(state.selectedMotorType)}</strong></span>
@@ -2228,6 +2303,17 @@
             <span>Total Net: <strong style="color:var(--accent);">${formatGBP(res.totalNet)}</strong> (${res.achievedMarginPct.toFixed(1)}% margin)</span>
             <span>Discount: <strong>${sanitizePct(state.customerDiscountPct)}%</strong></span>
             <span>Retail Price: <strong style="color:var(--primary); font-size:0.98rem;">${formatGBP(res.retailPrice)}</strong></span>
+          `;
+        } else {
+          breakdownValues.innerHTML = `
+            <span>Size: <strong>${height} mm × ${width} mm</strong></span>
+            <span>Motor Type: <strong>${formatTypeLabel(state.selectedMotorType)}</strong></span>
+            <span>Total Cost: <strong>${formatGBP(res.totalCost)}</strong></span>
+            <span>Retail Price: <strong>${formatGBP(res.retailPrice)}</strong></span>
+            <span>Sale Net (after ${sanitizePct(state.customerDiscountPct)}% disc): <strong>${formatGBP(res.totalNet)}</strong></span>
+            <span>Base Profit: <strong>${formatGBP(res.baseProfit)}</strong></span>
+            <span>M&amp;C Profit: <strong>${formatGBP(res.mcProfit)}</strong></span>
+            <span>Total Profit: <strong style="color:var(--green); font-size:0.98rem;">${formatGBP(res.totalProfit)}</strong> (${res.achievedMarginPct.toFixed(1)}% margin)</span>
           `;
         }
 
@@ -2243,15 +2329,10 @@
 
           tabButtons.forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
 
-          if (tab === "cost") {
-            costModeGroup.style.display = "inline-flex";
-            retailModeGroup.style.display = "none";
-            retailInputsWrap.style.display = "none";
-          } else {
-            costModeGroup.style.display = "none";
-            retailModeGroup.style.display = "inline-flex";
-            retailInputsWrap.style.display = "grid";
-          }
+          costModeGroup.style.display = tab === "cost" ? "inline-flex" : "none";
+          retailModeGroup.style.display = tab === "retail" ? "inline-flex" : "none";
+          profitModeGroup.style.display = tab === "profit" ? "inline-flex" : "none";
+          retailInputsWrap.style.display = (tab === "retail" || tab === "profit") ? "grid" : "none";
 
           renderTable();
           updateBreakdown();
@@ -2344,6 +2425,16 @@
         });
       });
 
+      profitModeGroup.querySelectorAll("button").forEach(btn => {
+        btn.addEventListener("click", () => {
+          profitModeGroup.querySelectorAll("button").forEach(b => b.classList.remove("active"));
+          btn.classList.add("active");
+          state.profitMode = btn.dataset.profitMode;
+          renderTable();
+          updateBreakdown();
+        });
+      });
+
       reloadGithubBtn.addEventListener("click", loadFromGithub);
 
       excelFileInput.addEventListener("change", (e) => {
@@ -2382,6 +2473,8 @@
               row.push("");
             } else if (state.activeTab === "cost") {
               row.push(res.totalCost.toFixed(2));
+            } else if (state.activeTab === "profit") {
+              row.push(res.totalProfit.toFixed(2));
             } else if (state.retailMode === "net") {
               row.push(res.totalNet.toFixed(2));
             } else {
@@ -2397,9 +2490,12 @@
         a.href = url;
         const codePrefix = state.stockCode ? `${state.stockCode}_` : "";
         const typeSuffix = state.selectedMotorType.replace(/\s+/g, "_");
-        const modeSuffix = state.activeTab === "cost"
-          ? "cost"
-          : (state.retailMode === "net" ? "net" : "retail");
+        let modeSuffix = "cost";
+        if (state.activeTab === "profit") {
+          modeSuffix = "profit";
+        } else if (state.activeTab === "retail") {
+          modeSuffix = state.retailMode === "net" ? "net" : "retail";
+        }
         a.download = `${codePrefix}${typeSuffix}_${modeSuffix}_prices.csv`;
         document.body.appendChild(a);
         a.click();
