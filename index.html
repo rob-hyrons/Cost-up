@@ -1,0 +1,2423 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Roller Shutter Cost Matrix &amp; Retail Pricing</title>
+  <!-- SheetJS for reading Excel workbooks -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --surface-alt: #f8fafc;
+      --border: #dce2ea;
+      --border-strong: #c2cbd6;
+      --text: #1e293b;
+      --text-muted: #64748b;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --primary-soft: #eff6ff;
+      --accent: #0f766e;
+      --accent-soft: #f0fdfa;
+      --purple: #6d28d9;
+      --purple-soft: #f5f3ff;
+      --amber-soft: #fffbeb;
+      --amber-border: #fde68a;
+      --highlight-strong: #fde68a;
+      --danger: #b91c1c;
+      --shadow: 0 1px 3px rgba(15, 23, 42, 0.08), 0 1px 2px rgba(15, 23, 42, 0.04);
+      --radius: 10px;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+
+    /* Password Overlay */
+    .auth-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .auth-overlay.hidden {
+      display: none;
+    }
+
+    .auth-card {
+      width: 100%;
+      max-width: 400px;
+      background: var(--surface);
+      border-radius: 14px;
+      padding: 28px 26px;
+      box-shadow: 0 20px 45px rgba(0, 0, 0, 0.35);
+      border: 1px solid var(--border);
+    }
+
+    .auth-card h2 {
+      margin: 0 0 6px 0;
+      font-size: 1.25rem;
+      color: var(--text);
+    }
+
+    .auth-card p {
+      margin: 0 0 18px 0;
+      font-size: 0.86rem;
+      color: var(--text-muted);
+    }
+
+    .auth-input-group {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .auth-input-group input {
+      flex: 1;
+      padding: 10px 12px;
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      font-size: 0.95rem;
+      color: var(--text);
+      background: var(--surface);
+    }
+
+    .auth-input-group input:focus {
+      outline: 2px solid #93c5fd;
+      border-color: var(--primary);
+    }
+
+    .auth-error {
+      color: var(--danger);
+      font-size: 0.82rem;
+      font-weight: 600;
+      margin-bottom: 10px;
+      display: none;
+    }
+
+    .auth-submit {
+      width: 100%;
+      padding: 10px 16px;
+      font-size: 0.94rem;
+    }
+
+    .app-shell {
+      max-width: 1860px;
+      margin: 0 auto;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .app-shell.locked {
+      display: none;
+    }
+
+    /* Top Header */
+    .header-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 20px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .title-group h1 {
+      margin: 0 0 3px 0;
+      font-size: 1.2rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .title-group p {
+      margin: 0;
+      color: var(--text-muted);
+      font-size: 0.84rem;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 600;
+      background: var(--primary-soft);
+      color: var(--primary);
+      border: 1px solid #bfdbfe;
+    }
+
+    .badge.purple {
+      background: var(--purple-soft);
+      color: var(--purple);
+      border-color: #ddd6fe;
+    }
+
+    .badge.accent {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border-color: #99f6e4;
+    }
+
+    .import-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .file-btn-wrap {
+      position: relative;
+      display: inline-flex;
+    }
+
+    .file-btn-wrap input[type="file"] {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      cursor: pointer;
+      width: 100%;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 9px 14px;
+      border-radius: 8px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text);
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+      white-space: nowrap;
+    }
+
+    .btn:hover:not(:disabled) {
+      background: var(--surface-alt);
+      border-color: #94a3b8;
+    }
+
+    .btn:disabled {
+      opacity: 0.48;
+      cursor: not-allowed;
+    }
+
+    .btn.primary {
+      background: var(--primary);
+      color: #ffffff;
+      border-color: var(--primary);
+    }
+
+    .btn.primary:hover:not(:disabled) {
+      background: var(--primary-hover);
+      border-color: var(--primary-hover);
+    }
+
+    .btn.small {
+      padding: 5px 10px;
+      font-size: 0.79rem;
+    }
+
+    /* Main Workspace: Left Sidebar + Right Main */
+    .workspace {
+      display: grid;
+      grid-template-columns: 225px minmax(0, 1fr);
+      gap: 14px;
+      align-items: start;
+    }
+
+    @media (max-width: 900px) {
+      .workspace {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* Left Sidebar Tabs */
+    .sidebar {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      position: sticky;
+      top: 14px;
+    }
+
+    .sidebar-label {
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+      padding: 2px 6px 4px;
+    }
+
+    .tab-btn {
+      width: 100%;
+      text-align: left;
+      padding: 11px 12px;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text);
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      transition: background 0.15s, border-color 0.15s, color 0.15s;
+    }
+
+    .tab-btn span.tab-sub {
+      font-size: 0.74rem;
+      font-weight: 400;
+      color: var(--text-muted);
+    }
+
+    .tab-btn:hover {
+      background: var(--surface-alt);
+      border-color: var(--border);
+    }
+
+    .tab-btn.active {
+      background: var(--primary-soft);
+      border-color: #bfdbfe;
+      color: var(--primary);
+    }
+
+    .tab-btn.active span.tab-sub {
+      color: #1d4ed8;
+    }
+
+    .sidebar-divider {
+      height: 1px;
+      background: var(--border);
+      margin: 4px 0;
+    }
+
+    .sidebar-files {
+      font-size: 0.77rem;
+      color: var(--text-muted);
+      padding: 2px 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .sidebar-files div strong {
+      display: block;
+      color: var(--text);
+      word-break: break-word;
+    }
+
+    /* Main Content Column */
+    .main-col {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 18px;
+      box-shadow: var(--shadow);
+    }
+
+    .controls-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+
+    .controls-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .control-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    label.inline-label {
+      font-size: 0.81rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    select, input[type="number"] {
+      padding: 6px 10px;
+      border: 1px solid var(--border-strong);
+      border-radius: 7px;
+      font-size: 0.84rem;
+      background: var(--surface);
+      color: var(--text);
+      font-weight: 500;
+    }
+
+    select.highlight-select {
+      border-color: var(--purple);
+      background: var(--purple-soft);
+      color: #3b0764;
+      font-weight: 600;
+    }
+
+    /* Retail & Margin Inputs Grid */
+    .margin-inputs-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 10px;
+    }
+
+    .margin-field {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      transition: border-color 0.15s, background 0.15s;
+    }
+
+    .margin-field.active-motor-margin {
+      background: var(--purple-soft);
+      border-color: #c4b5fd;
+    }
+
+    .margin-field.discount-field {
+      background: var(--amber-soft);
+      border-color: var(--amber-border);
+    }
+
+    .margin-field-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .margin-field label {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .active-tag {
+      display: none;
+      font-size: 0.66rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: var(--purple);
+      color: #ffffff;
+    }
+
+    .margin-field.active-motor-margin .active-tag {
+      display: inline-block;
+    }
+
+    .input-with-unit {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .input-with-unit input {
+      width: 100%;
+      font-weight: 700;
+      font-size: 0.94rem;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .input-with-unit span.unit {
+      font-weight: 700;
+      color: var(--text-muted);
+      font-size: 0.88rem;
+    }
+
+    .field-hint {
+      font-size: 0.71rem;
+      color: var(--text-muted);
+    }
+
+    .controls-pills-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      background: var(--accent-soft);
+      border: 1px solid #99f6e4;
+      border-radius: 8px;
+      font-size: 0.81rem;
+    }
+
+    .controls-pills-title {
+      font-weight: 700;
+      color: #134e4a;
+      margin-right: 4px;
+      white-space: nowrap;
+    }
+
+    .control-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: #ffffff;
+      border: 1px solid #5eead4;
+      color: var(--text);
+      cursor: pointer;
+      font-weight: 500;
+      user-select: none;
+    }
+
+    .control-pill input[type="checkbox"] {
+      margin: 0;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .control-pill .pill-price {
+      font-weight: 700;
+      color: var(--accent);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .control-pill.unchecked {
+      opacity: 0.58;
+      border-color: var(--border-strong);
+      background: var(--surface-alt);
+    }
+
+    .segmented {
+      display: inline-flex;
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      overflow: hidden;
+      background: var(--surface-alt);
+    }
+
+    .segmented button {
+      border: none;
+      background: transparent;
+      padding: 6px 11px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      cursor: pointer;
+    }
+
+    .segmented button.active {
+      background: var(--primary);
+      color: #ffffff;
+    }
+
+    .ref-drawer {
+      display: none;
+      border-top: 1px solid var(--border);
+      padding-top: 12px;
+      margin-top: 2px;
+    }
+
+    .ref-drawer.visible {
+      display: block;
+    }
+
+    .ref-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 10px;
+    }
+
+    .ref-box {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 11px;
+      max-height: 190px;
+      overflow-y: auto;
+    }
+
+    .ref-box h3 {
+      margin: 0 0 6px 0;
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      color: var(--text-muted);
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .ref-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.78rem;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .ref-table td {
+      padding: 3px 4px;
+      border-bottom: 1px solid #e2e8f0;
+    }
+
+    .ref-table td:last-child {
+      text-align: right;
+      font-weight: 600;
+      color: var(--accent);
+    }
+
+    /* Breakdown Bar */
+    .breakdown-bar {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      background: var(--primary-soft);
+      border: 1px solid #bfdbfe;
+      border-radius: var(--radius);
+      padding: 10px 16px;
+      font-size: 0.84rem;
+    }
+
+    .breakdown-bar.visible {
+      display: flex;
+    }
+
+    .breakdown-values {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      align-items: center;
+    }
+
+    .breakdown-values span strong {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Table Card + Zoom Toolbar */
+    .table-card {
+      padding: 0;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .table-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 16px;
+      background: var(--surface-alt);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .table-toolbar-title {
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .zoom-controls {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .zoom-pill {
+      display: inline-flex;
+      align-items: center;
+      border: 1px solid var(--border-strong);
+      border-radius: 7px;
+      background: var(--surface);
+      overflow: hidden;
+    }
+
+    .zoom-pill button {
+      border: none;
+      background: transparent;
+      padding: 5px 10px;
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: var(--text);
+      cursor: pointer;
+    }
+
+    .zoom-pill button:hover:not(:disabled) {
+      background: #eef2f6;
+    }
+
+    .zoom-pill button.zoom-readout {
+      font-size: 0.78rem;
+      font-weight: 600;
+      min-width: 52px;
+      text-align: center;
+      border-left: 1px solid var(--border);
+      border-right: 1px solid var(--border);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .btn.fit-active {
+      background: var(--primary-soft);
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+
+    .table-scroll {
+      width: 100%;
+      height: 68vh;
+      overflow: auto;
+      position: relative;
+    }
+
+    table.matrix {
+      border-collapse: separate;
+      border-spacing: 0;
+      width: max-content;
+      min-width: 100%;
+      font-size: 0.81rem;
+      font-variant-numeric: tabular-nums;
+    }
+
+    table.matrix th,
+    table.matrix td {
+      border-right: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+      padding: 6px 9px;
+      text-align: right;
+      white-space: nowrap;
+      background: var(--surface);
+    }
+
+    table.matrix thead th {
+      position: sticky;
+      top: 0;
+      z-index: 3;
+      background: #eef2f6;
+      color: var(--text);
+      font-weight: 700;
+      text-align: center;
+      border-bottom: 2px solid var(--border-strong);
+    }
+
+    table.matrix tbody th {
+      position: sticky;
+      left: 0;
+      z-index: 2;
+      background: #eef2f6;
+      color: var(--text);
+      font-weight: 700;
+      text-align: center;
+      border-right: 2px solid var(--border-strong);
+    }
+
+    table.matrix thead th.corner {
+      left: 0;
+      z-index: 4;
+      background: #e2e8f0;
+      border-right: 2px solid var(--border-strong);
+    }
+
+    table.matrix td.cell-data {
+      cursor: pointer;
+      transition: background 0.08s;
+    }
+
+    table.matrix td.blank-cell {
+      background: #f8fafc;
+      color: #94a3b8;
+      text-align: center;
+      cursor: default;
+    }
+
+    table.matrix td.hover-row,
+    table.matrix td.hover-col {
+      background: #f1f5f9;
+    }
+
+    table.matrix thead th.hover-col,
+    table.matrix tbody th.hover-row {
+      background: #dbeafe;
+      color: #1e40af;
+    }
+
+    table.matrix td.hover-cell {
+      background: #dbeafe !important;
+      font-weight: 700;
+    }
+
+    table.matrix td.pinned-cell {
+      background: var(--highlight-strong) !important;
+      outline: 2px solid #d97706;
+      outline-offset: -2px;
+      font-weight: 700;
+    }
+
+    .cell-split {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      line-height: 1.2;
+    }
+
+    .cell-split .total {
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .cell-split .sub {
+      font-size: 0.69rem;
+      color: var(--text-muted);
+    }
+
+    .cell-split .ref-tag {
+      font-size: 0.68rem;
+      color: var(--purple);
+      font-weight: 600;
+    }
+
+    .cell-split .warn-tag {
+      font-size: 0.67rem;
+      color: #b45309;
+    }
+
+    .empty-state {
+      padding: 48px 24px;
+      text-align: center;
+      color: var(--text-muted);
+    }
+
+    .empty-state.dragover {
+      background: var(--primary-soft);
+      outline: 2px dashed var(--primary);
+      outline-offset: -8px;
+    }
+
+    .empty-state h2 {
+      margin: 0 0 8px 0;
+      font-size: 1.08rem;
+      color: var(--text);
+    }
+
+    .empty-state p {
+      margin: 0 0 16px 0;
+      font-size: 0.88rem;
+    }
+
+    .hint-box {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      background: var(--surface-alt);
+      border: 1px dashed var(--border-strong);
+      border-radius: 8px;
+      padding: 10px 14px;
+      text-align: left;
+      line-height: 1.55;
+    }
+
+    .error-msg {
+      color: var(--danger);
+      font-size: 0.83rem;
+      font-weight: 600;
+    }
+
+    .status-info {
+      color: var(--primary);
+      font-size: 0.83rem;
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+  <!-- Password Gate -->
+  <div id="authOverlay" class="auth-overlay">
+    <form id="authForm" class="auth-card">
+      <h2>Roller Shutter Pricing System</h2>
+      <p>Enter the password to access the pricing matrix.</p>
+      <div class="auth-input-group">
+        <input id="authPasswordInput" type="password" placeholder="Enter password" autocomplete="current-password" required />
+        <button id="togglePwdVisBtn" class="btn small" type="button">Show</button>
+      </div>
+      <div id="authError" class="auth-error">Incorrect password. Please try again.</div>
+      <button class="btn primary auth-submit" type="submit">Unlock</button>
+    </form>
+  </div>
+
+  <!-- Main App -->
+  <div id="appShell" class="app-shell locked">
+    <!-- Top Header & Excel Import -->
+    <div class="header-card">
+      <div class="title-group">
+        <h1>
+          Roller Shutter Pricing System
+          <span id="stockBadge" class="badge" style="display:none;"></span>
+          <span id="liftingBadge" class="badge purple" style="display:none;"></span>
+          <span id="motorBadge" class="badge accent" style="display:none;"></span>
+        </h1>
+        <p>Connected to <code>https://rob-hyrons.github.io/Cost-up/</code> — auto-loads Excel workbook or import manually.</p>
+      </div>
+
+      <div class="import-actions">
+        <button id="reloadGithubBtn" class="btn" type="button">Reload from GitHub</button>
+
+        <div class="file-btn-wrap">
+          <button class="btn primary" type="button">Import Excel Workbook (.xlsx)</button>
+          <input id="excelFileInput" type="file" accept=".xlsx,.xls,.xlsm,.xlsb" />
+        </div>
+
+        <button id="exportBtn" class="btn" type="button" disabled>Export Cost CSV</button>
+        <button id="lockBtn" class="btn small" type="button" title="Lock site">Lock</button>
+      </div>
+    </div>
+
+    <!-- Main Workspace: Left Tabs + Content -->
+    <div class="workspace">
+      <!-- Left Sidebar -->
+      <aside class="sidebar">
+        <div class="sidebar-label">Views</div>
+        <button id="tabCostBtn" class="tab-btn active" type="button" data-tab="cost">
+          <span>Cost Matrix</span>
+          <span class="tab-sub">Base, motor &amp; controls cost</span>
+        </button>
+        <button id="tabRetailBtn" class="tab-btn" type="button" data-tab="retail">
+          <span>Retail and Margin</span>
+          <span class="tab-sub">Net margins &amp; customer discount</span>
+        </button>
+
+        <div class="sidebar-divider"></div>
+
+        <div class="sidebar-label">Loaded Workbook</div>
+        <div class="sidebar-files">
+          <div>Source:<strong id="workbookSource">—</strong></div>
+          <div>Excel File:<strong id="workbookFileName">Not loaded</strong></div>
+          <div>Base Tab:<strong id="baseTabName">—</strong></div>
+          <div>Grid Size:<strong id="gridDims">—</strong></div>
+          <div>Lifting Tab:<strong id="liftingTabName">—</strong></div>
+          <div>Motor Cost Tab:<strong id="motorTabName">—</strong></div>
+        </div>
+      </aside>
+
+      <!-- Right Main Column -->
+      <main class="main-col">
+        <!-- Shared Motor Type, Controls & Lookup Card -->
+        <div class="card">
+          <div class="controls-stack">
+            <div class="controls-bar">
+              <div class="control-group">
+                <label class="inline-label">
+                  Motor Lifting Type:
+                  <select id="motorTypeSelect" class="highlight-select">
+                    <option value="standard">Standard</option>
+                    <option value="high speed">High Speed</option>
+                    <option value="high usage">High Usage</option>
+                  </select>
+                </label>
+
+                <label class="inline-label">
+                  Height:
+                  <select id="lookupHeight" disabled><option value="">—</option></select>
+                </label>
+                <label class="inline-label">
+                  Width:
+                  <select id="lookupWidth" disabled><option value="">—</option></select>
+                </label>
+              </div>
+
+              <div class="control-group">
+                <div id="costModeGroup" class="segmented" role="group" aria-label="Cost display mode">
+                  <button type="button" class="active" data-cost-mode="total">Combined Cost</button>
+                  <button type="button" data-cost-mode="split">Split Breakdown</button>
+                  <button type="button" data-cost-mode="base">Base Only</button>
+                </div>
+
+                <div id="retailModeGroup" class="segmented" role="group" aria-label="Retail display mode" style="display:none;">
+                  <button type="button" class="active" data-retail-mode="retail">Retail Price</button>
+                  <button type="button" data-retail-mode="net">Net Price</button>
+                  <button type="button" data-retail-mode="split">Retail + Net Split</button>
+                </div>
+
+                <button id="toggleRefBtn" class="btn small" type="button" style="display:none;">
+                  Show Motor Data
+                </button>
+              </div>
+            </div>
+
+            <!-- Retail & Margin Inputs -->
+            <div id="retailInputsWrap" class="margin-inputs-grid" style="display:none;">
+              <div class="margin-field">
+                <div class="margin-field-head">
+                  <label for="baseMarginInput">Base Cost Margin</label>
+                </div>
+                <div class="input-with-unit">
+                  <input id="baseMarginInput" type="number" min="0" max="99.9" step="0.5" value="0" />
+                  <span class="unit">%</span>
+                </div>
+                <span class="field-hint">Base Net = Base ÷ (1 − Margin%)</span>
+              </div>
+
+              <div id="stdMarginCard" class="margin-field active-motor-margin">
+                <div class="margin-field-head">
+                  <label for="stdMarginInput">Standard Motor &amp; Controls</label>
+                  <span class="active-tag">Active</span>
+                </div>
+                <div class="input-with-unit">
+                  <input id="stdMarginInput" type="number" min="0" max="99.9" step="0.5" value="0" />
+                  <span class="unit">%</span>
+                </div>
+                <span class="field-hint">M&amp;C Net = (Motor + Ctrls) ÷ (1 − %)</span>
+              </div>
+
+              <div id="hsMarginCard" class="margin-field">
+                <div class="margin-field-head">
+                  <label for="hsMarginInput">High Speed Motor &amp; Controls</label>
+                  <span class="active-tag">Active</span>
+                </div>
+                <div class="input-with-unit">
+                  <input id="hsMarginInput" type="number" min="0" max="99.9" step="0.5" value="0" />
+                  <span class="unit">%</span>
+                </div>
+                <span class="field-hint">M&amp;C Net = (Motor + Ctrls) ÷ (1 − %)</span>
+              </div>
+
+              <div id="huMarginCard" class="margin-field">
+                <div class="margin-field-head">
+                  <label for="huMarginInput">High Usage Motor &amp; Controls</label>
+                  <span class="active-tag">Active</span>
+                </div>
+                <div class="input-with-unit">
+                  <input id="huMarginInput" type="number" min="0" max="99.9" step="0.5" value="0" />
+                  <span class="unit">%</span>
+                </div>
+                <span class="field-hint">M&amp;C Net = (Motor + Ctrls) ÷ (1 − %)</span>
+              </div>
+
+              <div class="margin-field discount-field">
+                <div class="margin-field-head">
+                  <label for="discountInput">Customer's Discount</label>
+                </div>
+                <div class="input-with-unit">
+                  <input id="discountInput" type="number" min="0" max="99.9" step="0.5" value="0" />
+                  <span class="unit">%</span>
+                </div>
+                <span class="field-hint">Retail = Net Price ÷ (1 − Discount%)</span>
+              </div>
+            </div>
+
+            <!-- Controls Applied Bar -->
+            <div id="controlsPillsWrap" class="controls-pills-wrap" style="display:none;"></div>
+
+            <div id="statusBanner" class="status-info" style="display:none;"></div>
+            <div id="errorBanner" class="error-msg" style="display:none;"></div>
+
+            <!-- Collapsible Parsed Data Preview -->
+            <div id="refDrawer" class="ref-drawer">
+              <div id="refGrid" class="ref-grid"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Pinned Cell Breakdown -->
+        <div id="breakdownBar" class="breakdown-bar">
+          <div id="breakdownValues" class="breakdown-values"></div>
+          <button id="clearPinBtn" class="btn small" type="button">Unpin Cell</button>
+        </div>
+
+        <!-- Table Card with Zoom & Fit Toolbar -->
+        <div class="card table-card">
+          <div id="tableToolbar" class="table-toolbar" style="display:none;">
+            <div class="table-toolbar-title">
+              <span id="tableHeading">Cost Matrix (£)</span>
+              <span id="tableSubBadge" class="badge"></span>
+            </div>
+
+            <div class="zoom-controls">
+              <div class="zoom-pill">
+                <button id="zoomOutBtn" type="button" title="Zoom Out (−)">−</button>
+                <button id="zoomResetBtn" class="zoom-readout" type="button" title="Reset to 100%">100%</button>
+                <button id="zoomInBtn" type="button" title="Zoom In (+)">+</button>
+              </div>
+              <button id="zoomFitBtn" class="btn small" type="button" title="Fit entire table to page">Fit</button>
+            </div>
+          </div>
+
+          <div id="emptyState" class="empty-state">
+            <h2 id="emptyStateTitle">Loading workbook from GitHub...</h2>
+            <p id="emptyStateDesc">Or click <strong>"Import Excel Workbook (.xlsx)"</strong> above / drag and drop your <code>.xlsx</code> file here.</p>
+            <div class="hint-box" style="max-width:780px; margin:0 auto;">
+              <strong>Expected Excel Tabs</strong> (spaces or underscores are matched automatically):<br />
+              • <strong><code>95mm Base Cost</code></strong> — Column B = Height, Row 1 (from C1) = Widths, cells = base price (£).<br />
+              • <strong><code>Motor_Lifting</code></strong> — Column A = Lifting type (<code>Standard</code>, <code>Hi speed</code> / <code>High speed</code>, <code>Hi-usage</code> / <code>High usage</code>), Column B = Height, Row 2 (from C2) = Widths, cells = motor reference.<br />
+              • <strong><code>Motor_Cost</code></strong> — Row 1 headers identify <code>Standard</code> (col A/B), <code>Hi speed</code> (col C/D), <code>Hi-usage</code> (col E/F), and <code>Control</code> (col G/H).
+            </div>
+          </div>
+
+          <div id="tableScroll" class="table-scroll" style="display:none;">
+            <table id="matrixTable" class="matrix"></table>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      // ==========================================================
+      // GITHUB REPOSITORY SETTINGS
+      // ==========================================================
+      const GITHUB_OWNER = "rob-hyrons";
+      const GITHUB_REPO = "Cost-up";
+      const GITHUB_PAGES_BASE = "https://rob-hyrons.github.io/Cost-up/";
+      const GITHUB_API_CONTENTS = `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/contents/`;
+      // Optional: set an exact Excel filename (e.g. "Cost-up.xlsx"), or leave "" to auto-detect any .xlsx in the repo
+      const EXCEL_FILENAME = "";
+
+      const AUTH_STORAGE_KEY = "costup_unlocked_v1";
+      const EXPECTED_PASS = String.fromCharCode(83, 87, 83, 51, 50, 49, 33, 34, 163); // SWS321!"£
+
+      const MOTOR_TYPES = ["standard", "high speed", "high usage"];
+
+      const state = {
+        activeTab: "cost",
+
+        workbookSource: "",
+        workbookFileName: "",
+        baseTabName: "",
+        liftingTabName: "",
+        motorTabName: "",
+
+        stockCode: "",
+        widths: [],
+        heights: [],
+        baseGrid: {},
+
+        liftingLoaded: false,
+        liftingGrid: {
+          "standard": {},
+          "high speed": {},
+          "high usage": {}
+        },
+
+        motorLoaded: false,
+        motorPrices: {
+          "standard": {},
+          "high speed": {},
+          "high usage": {}
+        },
+        controls: [],
+
+        selectedMotorType: "standard",
+        costMode: "total",
+        retailMode: "retail",
+
+        baseMarginPct: 0,
+        motorMargins: {
+          "standard": 0,
+          "high speed": 0,
+          "high usage": 0
+        },
+        customerDiscountPct: 0,
+
+        zoom: 1,
+        isFit: false,
+        pinned: null
+      };
+
+      // Auth DOM
+      const authOverlay = document.getElementById("authOverlay");
+      const authForm = document.getElementById("authForm");
+      const authPasswordInput = document.getElementById("authPasswordInput");
+      const togglePwdVisBtn = document.getElementById("togglePwdVisBtn");
+      const authError = document.getElementById("authError");
+      const appShell = document.getElementById("appShell");
+      const lockBtn = document.getElementById("lockBtn");
+
+      // App DOM
+      const reloadGithubBtn = document.getElementById("reloadGithubBtn");
+      const excelFileInput = document.getElementById("excelFileInput");
+      const exportBtn = document.getElementById("exportBtn");
+
+      const tabButtons = document.querySelectorAll(".tab-btn");
+      const stockBadge = document.getElementById("stockBadge");
+      const liftingBadge = document.getElementById("liftingBadge");
+      const motorBadge = document.getElementById("motorBadge");
+
+      const workbookSourceEl = document.getElementById("workbookSource");
+      const workbookFileNameEl = document.getElementById("workbookFileName");
+      const baseTabNameEl = document.getElementById("baseTabName");
+      const liftingTabNameEl = document.getElementById("liftingTabName");
+      const motorTabNameEl = document.getElementById("motorTabName");
+      const gridDimsEl = document.getElementById("gridDims");
+
+      const motorTypeSelect = document.getElementById("motorTypeSelect");
+      const lookupHeight = document.getElementById("lookupHeight");
+      const lookupWidth = document.getElementById("lookupWidth");
+      const costModeGroup = document.getElementById("costModeGroup");
+      const retailModeGroup = document.getElementById("retailModeGroup");
+      const retailInputsWrap = document.getElementById("retailInputsWrap");
+
+      const baseMarginInput = document.getElementById("baseMarginInput");
+      const stdMarginInput = document.getElementById("stdMarginInput");
+      const hsMarginInput = document.getElementById("hsMarginInput");
+      const huMarginInput = document.getElementById("huMarginInput");
+      const discountInput = document.getElementById("discountInput");
+
+      const stdMarginCard = document.getElementById("stdMarginCard");
+      const hsMarginCard = document.getElementById("hsMarginCard");
+      const huMarginCard = document.getElementById("huMarginCard");
+
+      const controlsPillsWrap = document.getElementById("controlsPillsWrap");
+      const toggleRefBtn = document.getElementById("toggleRefBtn");
+      const refDrawer = document.getElementById("refDrawer");
+      const refGrid = document.getElementById("refGrid");
+      const statusBanner = document.getElementById("statusBanner");
+      const errorBanner = document.getElementById("errorBanner");
+
+      const breakdownBar = document.getElementById("breakdownBar");
+      const breakdownValues = document.getElementById("breakdownValues");
+      const clearPinBtn = document.getElementById("clearPinBtn");
+
+      const tableToolbar = document.getElementById("tableToolbar");
+      const tableHeading = document.getElementById("tableHeading");
+      const tableSubBadge = document.getElementById("tableSubBadge");
+      const zoomOutBtn = document.getElementById("zoomOutBtn");
+      const zoomResetBtn = document.getElementById("zoomResetBtn");
+      const zoomInBtn = document.getElementById("zoomInBtn");
+      const zoomFitBtn = document.getElementById("zoomFitBtn");
+
+      const emptyState = document.getElementById("emptyState");
+      const emptyStateTitle = document.getElementById("emptyStateTitle");
+      const tableScroll = document.getElementById("tableScroll");
+      const matrixTable = document.getElementById("matrixTable");
+
+      // ==========================================================
+      // AUTHENTICATION GATE
+      // ==========================================================
+      function unlockApp() {
+        authOverlay.classList.add("hidden");
+        appShell.classList.remove("locked");
+        authError.style.display = "none";
+        authPasswordInput.value = "";
+        try { sessionStorage.setItem(AUTH_STORAGE_KEY, "1"); } catch (e) {}
+
+        if (state.heights.length === 0) {
+          loadFromGithub();
+        }
+      }
+
+      function lockApp() {
+        try { sessionStorage.removeItem(AUTH_STORAGE_KEY); } catch (e) {}
+        appShell.classList.add("locked");
+        authOverlay.classList.remove("hidden");
+        authPasswordInput.value = "";
+        authError.style.display = "none";
+        setTimeout(() => authPasswordInput.focus(), 50);
+      }
+
+      togglePwdVisBtn.addEventListener("click", () => {
+        const isPwd = authPasswordInput.type === "password";
+        authPasswordInput.type = isPwd ? "text" : "password";
+        togglePwdVisBtn.textContent = isPwd ? "Hide" : "Show";
+      });
+
+      authForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        if (authPasswordInput.value === EXPECTED_PASS) {
+          unlockApp();
+        } else {
+          authError.style.display = "block";
+          authPasswordInput.select();
+        }
+      });
+
+      lockBtn.addEventListener("click", lockApp);
+
+      // ==========================================================
+      // HELPERS & PARSERS
+      // ==========================================================
+      function showStatus(msg) {
+        if (!msg) {
+          statusBanner.style.display = "none";
+          statusBanner.textContent = "";
+          return;
+        }
+        statusBanner.textContent = msg;
+        statusBanner.style.display = "block";
+      }
+
+      function showError(msg) {
+        if (!msg) {
+          errorBanner.style.display = "none";
+          errorBanner.textContent = "";
+          return;
+        }
+        errorBanner.textContent = msg;
+        errorBanner.style.display = "block";
+      }
+
+      function cleanText(str) {
+        return String(str === null || str === undefined ? "" : str)
+          .replace(/[\r\n\t]+/g, " ")
+          .replace(/\s+/g, " ")
+          .trim();
+      }
+
+      function normalizeKey(str) {
+        return cleanText(str).toLowerCase();
+      }
+
+      function normalizeSheetKey(name) {
+        return String(name || "").toLowerCase().replace(/[\s_-]+/g, "");
+      }
+
+      function findMatchingSheet(sheetNames, exactKeys, fallbackRegex) {
+        for (const name of sheetNames) {
+          if (exactKeys.includes(normalizeSheetKey(name))) return name;
+        }
+        if (fallbackRegex) {
+          for (const name of sheetNames) {
+            if (fallbackRegex.test(normalizeSheetKey(name))) return name;
+          }
+        }
+        return null;
+      }
+
+      function sheetToRows(sheet) {
+        if (!sheet || !sheet["!ref"]) return [];
+        const range = XLSX.utils.decode_range(sheet["!ref"]);
+        range.s.r = 0;
+        range.s.c = 0;
+        const rows = XLSX.utils.sheet_to_json(sheet, {
+          header: 1,
+          defval: "",
+          raw: true,
+          range
+        });
+        return rows.map(row => row.map(cell => cleanText(cell)));
+      }
+
+      function normalizeMotorType(str) {
+        const s = normalizeKey(str).replace(/[_-]+/g, " ");
+        if (s === "standard" || s === "std") return "standard";
+        if (s === "high speed" || s === "hi speed" || s === "highspeed" || s === "hispeed") return "high speed";
+        if (s === "high usage" || s === "hi usage" || s === "highusage" || s === "hiusage") return "high usage";
+        return null;
+      }
+
+      function formatTypeLabel(type) {
+        if (type === "high speed") return "High Speed";
+        if (type === "high usage") return "High Usage";
+        return "Standard";
+      }
+
+      function formatGBP(val) {
+        if (val === null || val === undefined || Number.isNaN(val)) return "";
+        return "£" + val.toLocaleString("en-GB", {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2
+        });
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      function parseWidthHeader(val) {
+        if (val === undefined || val === null || val === "") return null;
+        const cleaned = String(val).replace(/^w/i, "").replace(/mm$/i, "").replace(/,/g, "").trim();
+        if (/^\d+$/.test(cleaned)) return parseInt(cleaned, 10);
+        return null;
+      }
+
+      function parseHeightVal(val) {
+        if (val === undefined || val === null || val === "") return null;
+        const cleaned = String(val).replace(/mm$/i, "").replace(/,/g, "").trim();
+        if (/^\d+$/.test(cleaned)) return parseInt(cleaned, 10);
+        return null;
+      }
+
+      function parseBasePrice(val) {
+        if (val === undefined || val === null || val === "") return null;
+        if (typeof val === "number") return Number.isFinite(val) && val > 0 ? val : null;
+        const cleaned = String(val).replace(/[£$€,\s\u00A0\uFFFD]/g, "");
+        if (cleaned === "") return null;
+        const num = Number(cleaned);
+        if (!Number.isFinite(num) || num <= 0) return null;
+        return num;
+      }
+
+      function parseCostAllowZero(val) {
+        if (val === undefined || val === null || val === "") return null;
+        if (typeof val === "number") return Number.isFinite(val) && val >= 0 ? val : null;
+        const cleaned = String(val).replace(/[£$€,\s\u00A0\uFFFD]/g, "");
+        if (cleaned === "") return null;
+        const num = Number(cleaned);
+        if (!Number.isFinite(num) || num < 0) return null;
+        return num;
+      }
+
+      // 1. Parse Base Cost tab
+      function parseBaseRows(rawRows, tabName) {
+        const rows = rawRows.filter(r => r.some(c => c !== ""));
+        if (rows.length < 2) throw new Error(`Tab "${tabName}" must contain a header row and data rows.`);
+
+        const header = rows[0];
+        let heightColIdx = header.findIndex(h => /height/i.test(h));
+        if (heightColIdx === -1) heightColIdx = 1;
+
+        const widthCols = [];
+        for (let c = 0; c < header.length; c++) {
+          if (c <= heightColIdx) continue;
+          const w = parseWidthHeader(header[c]);
+          if (w !== null) widthCols.push({ index: c, width: w });
+        }
+
+        if (widthCols.length === 0) {
+          throw new Error(`Could not detect width headers (e.g. w1900, w2000...) in tab "${tabName}".`);
+        }
+
+        const grid = {};
+        const heights = [];
+        let detectedCode = "";
+
+        for (let r = 1; r < rows.length; r++) {
+          const row = rows[r];
+          if (!detectedCode && row[0]) detectedCode = row[0];
+          const hVal = parseHeightVal(row[heightColIdx]);
+          if (hVal === null) continue;
+
+          if (!grid[hVal]) {
+            grid[hVal] = {};
+            heights.push(hVal);
+          }
+          for (const wc of widthCols) {
+            grid[hVal][wc.width] = parseBasePrice(row[wc.index]);
+          }
+        }
+
+        if (heights.length === 0) {
+          throw new Error(`No valid height rows found in column B of tab "${tabName}".`);
+        }
+
+        state.stockCode = detectedCode;
+        state.baseTabName = tabName;
+        state.widths = widthCols.map(w => w.width);
+        state.heights = heights;
+        state.baseGrid = grid;
+        state.pinned = null;
+
+        baseTabNameEl.textContent = tabName;
+        gridDimsEl.textContent = `${state.heights.length} heights × ${state.widths.length} widths`;
+
+        if (state.stockCode) {
+          stockBadge.textContent = `Stock: ${state.stockCode}`;
+          stockBadge.style.display = "inline-flex";
+        } else {
+          stockBadge.style.display = "none";
+        }
+      }
+
+      // 2. Parse Motor Lifting tab
+      function parseLiftingRows(rows, tabName) {
+        if (rows.length < 3) {
+          throw new Error(`Tab "${tabName}" must have widths on Row 2 (starting at C2) and data rows below.`);
+        }
+
+        const widthRow = rows[1] || [];
+        const widthCols = [];
+        for (let c = 2; c < widthRow.length; c++) {
+          const w = parseWidthHeader(widthRow[c]);
+          if (w !== null) widthCols.push({ index: c, width: w });
+        }
+
+        if (widthCols.length === 0) {
+          throw new Error(`Could not find width values on Row 2 starting at C2 in tab "${tabName}".`);
+        }
+
+        const liftingGrid = {
+          "standard": {},
+          "high speed": {},
+          "high usage": {}
+        };
+
+        let loadedEntries = 0;
+        for (let r = 2; r < rows.length; r++) {
+          const row = rows[r];
+          if (!row || row.every(c => c === "")) continue;
+
+          const mType = normalizeMotorType(row[0]);
+          const hVal = parseHeightVal(row[1]);
+          if (!mType || hVal === null) continue;
+
+          if (!liftingGrid[mType][hVal]) liftingGrid[mType][hVal] = {};
+
+          for (const wc of widthCols) {
+            const ref = cleanText(row[wc.index] || "");
+            if (ref !== "") {
+              liftingGrid[mType][hVal][wc.width] = ref;
+              loadedEntries++;
+            } else {
+              liftingGrid[mType][hVal][wc.width] = null;
+            }
+          }
+        }
+
+        if (loadedEntries === 0) {
+          throw new Error(`No valid motor lifting references found in tab "${tabName}".`);
+        }
+
+        state.liftingLoaded = true;
+        state.liftingTabName = tabName;
+        state.liftingGrid = liftingGrid;
+
+        liftingTabNameEl.textContent = tabName;
+        liftingBadge.textContent = `Lifting: ${widthCols.length} widths`;
+        liftingBadge.style.display = "inline-flex";
+      }
+
+      // 3. Parse Motor Cost tab
+      function parseMotorRows(rawRows, tabName) {
+        const rows = rawRows.filter(r => r.some(c => c !== ""));
+        if (rows.length < 2) {
+          throw new Error(`Tab "${tabName}" must contain Row 1 headers and at least one data row.`);
+        }
+
+        const header = rows[0];
+
+        function findNameCol(regex, fallbackIdx) {
+          for (let c = 0; c < header.length; c++) {
+            const h = cleanText(header[c] || "");
+            if (!h) continue;
+            if (regex.test(h) && !/(cost|price|£)/i.test(h)) {
+              return c;
+            }
+          }
+          for (let c = 0; c < header.length; c++) {
+            if (regex.test(cleanText(header[c] || ""))) return c;
+          }
+          return fallbackIdx;
+        }
+
+        const stdCol = findNameCol(/\bstandard\b/i, 0);
+        const hsCol = findNameCol(/\b(high|hi)[\s_-]*speed\b/i, 2);
+        const huCol = findNameCol(/\b(high|hi)[\s_-]*usage\b/i, 4);
+        const ctrlCol = findNameCol(/\bcontrol(s)?\b/i, 6);
+
+        const motorPrices = {
+          "standard": {},
+          "high speed": {},
+          "high usage": {}
+        };
+        const controls = [];
+
+        for (let r = 1; r < rows.length; r++) {
+          const row = rows[r];
+
+          const stdName = cleanText(row[stdCol] || "");
+          const stdCost = parseCostAllowZero(row[stdCol + 1]);
+          if (stdName && stdCost !== null) {
+            motorPrices["standard"][normalizeKey(stdName)] = { name: stdName, cost: stdCost };
+          }
+
+          const hsName = cleanText(row[hsCol] || "");
+          const hsCost = parseCostAllowZero(row[hsCol + 1]);
+          if (hsName && hsCost !== null) {
+            motorPrices["high speed"][normalizeKey(hsName)] = { name: hsName, cost: hsCost };
+          }
+
+          const huName = cleanText(row[huCol] || "");
+          const huCost = parseCostAllowZero(row[huCol + 1]);
+          if (huName && huCost !== null) {
+            motorPrices["high usage"][normalizeKey(huName)] = { name: huName, cost: huCost };
+          }
+
+          const ctrlName = cleanText(row[ctrlCol] || "");
+          const ctrlCost = parseCostAllowZero(row[ctrlCol + 1]);
+          if (ctrlName && ctrlCost !== null) {
+            controls.push({
+              id: `ctrl_${r}`,
+              name: ctrlName,
+              cost: ctrlCost,
+              selected: true
+            });
+          }
+        }
+
+        const totalMotors =
+          Object.keys(motorPrices["standard"]).length +
+          Object.keys(motorPrices["high speed"]).length +
+          Object.keys(motorPrices["high usage"]).length;
+
+        if (totalMotors === 0 && controls.length === 0) {
+          throw new Error(`No motor or control prices could be read from tab "${tabName}".`);
+        }
+
+        state.motorLoaded = true;
+        state.motorTabName = tabName;
+        state.motorPrices = motorPrices;
+        state.controls = controls;
+
+        motorTabNameEl.textContent = tabName;
+        motorBadge.textContent = `Motors: ${totalMotors} · Controls: ${controls.length}`;
+        motorBadge.style.display = "inline-flex";
+      }
+
+      // Process Excel ArrayBuffer (shared by GitHub auto-load and local file input)
+      function loadExcelArrayBuffer(arrayBuffer, fileName, sourceLabel) {
+        showError("");
+        showStatus("");
+        if (typeof XLSX === "undefined") {
+          showError("Excel parser library (SheetJS) failed to load. Please check your internet connection and refresh the page.");
+          return;
+        }
+
+        try {
+          const data = new Uint8Array(arrayBuffer);
+          const workbook = XLSX.read(data, { type: "array" });
+          const sheetNames = workbook.SheetNames || [];
+
+          if (sheetNames.length === 0) {
+            throw new Error("This Excel workbook does not contain any sheets.");
+          }
+
+          const baseSheetName = findMatchingSheet(
+            sheetNames,
+            ["95mmbasecost", "basecost"],
+            /basecost/
+          );
+          const liftingSheetName = findMatchingSheet(
+            sheetNames,
+            ["motorlifting"],
+            /motorlifting|lifting/
+          );
+          const motorSheetName = findMatchingSheet(
+            sheetNames,
+            ["motorcost", "motorcosts", "motorandcontrols", "motorcontrols"],
+            /motorcost/
+          );
+
+          const missing = [];
+          if (!baseSheetName) missing.push("95mm Base Cost");
+          if (!liftingSheetName) missing.push("Motor_Lifting");
+          if (!motorSheetName) missing.push("Motor_Cost");
+
+          if (!baseSheetName) {
+            throw new Error(
+              `Could not find tab(s): ${missing.join(", ")}. Found tabs: ${sheetNames.join(", ")}`
+            );
+          }
+
+          state.liftingLoaded = false;
+          state.motorLoaded = false;
+          state.liftingTabName = "Not found";
+          state.motorTabName = "Not found";
+          liftingTabNameEl.textContent = "Not found";
+          motorTabNameEl.textContent = "Not found";
+          liftingBadge.style.display = "none";
+          motorBadge.style.display = "none";
+          state.controls = [];
+
+          parseBaseRows(sheetToRows(workbook.Sheets[baseSheetName]), baseSheetName);
+
+          const warnings = [];
+          if (liftingSheetName) {
+            parseLiftingRows(sheetToRows(workbook.Sheets[liftingSheetName]), liftingSheetName);
+          } else {
+            warnings.push(`Motor_Lifting tab not found (found: ${sheetNames.join(", ")})`);
+          }
+
+          if (motorSheetName) {
+            parseMotorRows(sheetToRows(workbook.Sheets[motorSheetName]), motorSheetName);
+          } else {
+            warnings.push(`Motor_Cost tab not found (found: ${sheetNames.join(", ")})`);
+          }
+
+          state.workbookSource = sourceLabel;
+          state.workbookFileName = fileName;
+          workbookSourceEl.textContent = sourceLabel;
+          workbookFileNameEl.textContent = fileName;
+
+          if (warnings.length > 0) {
+            showError("Workbook loaded with warning: " + warnings.join(" | "));
+          }
+
+          populateLookupSelects();
+          renderControlPills();
+          renderRefDrawer();
+          toggleRefBtn.style.display = (state.liftingLoaded || state.motorLoaded) ? "inline-flex" : "none";
+
+          exportBtn.disabled = false;
+          emptyState.style.display = "none";
+          tableToolbar.style.display = "flex";
+          tableScroll.style.display = "block";
+
+          renderTable();
+          updateBreakdown();
+          if (state.isFit) applyFitZoom();
+        } catch (err) {
+          showError("Excel import error: " + err.message);
+        }
+      }
+
+      // Auto-load Excel file from GitHub Pages repo
+      async function loadFromGithub() {
+        showError("");
+        showStatus("Checking GitHub repository (rob-hyrons/Cost-up) for Excel workbook...");
+        emptyStateTitle.textContent = "Checking GitHub repository for Excel workbook...";
+        reloadGithubBtn.disabled = true;
+
+        try {
+          let targetUrl = "";
+          let targetName = "";
+
+          if (EXCEL_FILENAME) {
+            targetName = EXCEL_FILENAME;
+            targetUrl = `${GITHUB_PAGES_BASE}${encodeURIComponent(EXCEL_FILENAME)}?t=${Date.now()}`;
+          } else {
+            // 1. Ask GitHub API for repository files
+            try {
+              const apiResp = await fetch(GITHUB_API_CONTENTS, {
+                headers: { "Accept": "application/vnd.github.v3+json" }
+              });
+              if (apiResp.ok) {
+                const files = await apiResp.json();
+                if (Array.isArray(files)) {
+                  const excelFile = files.find(f =>
+                    f.type === "file" &&
+                    !/^~\$/.test(f.name) &&
+                    /\.(xlsx|xlsm|xlsb|xls)$/i.test(f.name)
+                  );
+                  if (excelFile) {
+                    targetName = excelFile.name;
+                    targetUrl = `${GITHUB_PAGES_BASE}${encodeURIComponent(excelFile.name)}?t=${Date.now()}`;
+                  }
+                }
+              }
+            } catch (apiErr) {
+              // Fallback below if GitHub API unavailable
+            }
+
+            // 2. Fallback: check common filenames directly on GitHub Pages
+            if (!targetUrl) {
+              const candidates = [
+                "Cost-up.xlsx",
+                "cost-up.xlsx",
+                "Cost up.xlsx",
+                "pricing.xlsx",
+                "shutter-pricing.xlsx",
+                "95mm Base Cost.xlsx"
+              ];
+              for (const candidate of candidates) {
+                const url = `${GITHUB_PAGES_BASE}${encodeURIComponent(candidate)}?t=${Date.now()}`;
+                try {
+                  const headResp = await fetch(url, { method: "HEAD" });
+                  if (headResp.ok) {
+                    targetName = candidate;
+                    targetUrl = url;
+                    break;
+                  }
+                } catch (e) {}
+              }
+            }
+          }
+
+          if (!targetUrl) {
+            showStatus("");
+            emptyStateTitle.textContent = "No Excel workbook found on GitHub yet";
+            showStatus(`Ready on ${GITHUB_PAGES_BASE} — upload your .xlsx to the Cost-up repo (or import locally below).`);
+            return;
+          }
+
+          showStatus(`Downloading ${targetName} from GitHub...`);
+          const fileResp = await fetch(targetUrl);
+          if (!fileResp.ok) {
+            throw new Error(`Could not fetch "${targetName}" from ${GITHUB_PAGES_BASE} (HTTP ${fileResp.status}).`);
+          }
+
+          const buffer = await fileResp.arrayBuffer();
+          loadExcelArrayBuffer(buffer, targetName, "GitHub Pages (Cost-up)");
+        } catch (err) {
+          showStatus("");
+          emptyStateTitle.textContent = "Import your Excel Workbook to view the pricing matrix";
+          showError("GitHub auto-load: " + err.message);
+        } finally {
+          reloadGithubBtn.disabled = false;
+        }
+      }
+
+      function handleLocalExcelFile(file) {
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          loadExcelArrayBuffer(ev.target.result, file.name, "Local File");
+        };
+        reader.readAsArrayBuffer(file);
+      }
+
+      function getSelectedControlsInfo() {
+        if (!state.motorLoaded || state.controls.length === 0) {
+          return { cost: 0, labels: [] };
+        }
+        const active = state.controls.filter(c => c.selected);
+        return {
+          cost: active.reduce((sum, c) => sum + c.cost, 0),
+          labels: active.map(c => c.name)
+        };
+      }
+
+      function renderControlPills() {
+        if (!state.motorLoaded || state.controls.length === 0) {
+          controlsPillsWrap.style.display = "none";
+          controlsPillsWrap.innerHTML = "";
+          return;
+        }
+
+        const info = getSelectedControlsInfo();
+        controlsPillsWrap.innerHTML = "";
+
+        const title = document.createElement("span");
+        title.className = "controls-pills-title";
+        title.textContent = `Controls Applied (+${formatGBP(info.cost)}):`;
+        controlsPillsWrap.appendChild(title);
+
+        state.controls.forEach(ctrl => {
+          const label = document.createElement("label");
+          label.className = "control-pill" + (ctrl.selected ? "" : " unchecked");
+
+          const cb = document.createElement("input");
+          cb.type = "checkbox";
+          cb.checked = ctrl.selected;
+          cb.addEventListener("change", () => {
+            ctrl.selected = cb.checked;
+            renderControlPills();
+            renderTable();
+            updateBreakdown();
+          });
+
+          const nameSpan = document.createElement("span");
+          nameSpan.textContent = ctrl.name;
+
+          const priceSpan = document.createElement("span");
+          priceSpan.className = "pill-price";
+          priceSpan.textContent = formatGBP(ctrl.cost);
+
+          label.appendChild(cb);
+          label.appendChild(nameSpan);
+          label.appendChild(priceSpan);
+          controlsPillsWrap.appendChild(label);
+        });
+
+        controlsPillsWrap.style.display = "flex";
+      }
+
+      function sanitizePct(val) {
+        const n = Number(val);
+        if (!Number.isFinite(n) || n < 0) return 0;
+        if (n >= 100) return 99.9;
+        return n;
+      }
+
+      function getActiveMotorMarginPct() {
+        return sanitizePct(state.motorMargins[state.selectedMotorType] || 0);
+      }
+
+      function highlightActiveMarginField() {
+        stdMarginCard.classList.toggle("active-motor-margin", state.selectedMotorType === "standard");
+        hsMarginCard.classList.toggle("active-motor-margin", state.selectedMotorType === "high speed");
+        huMarginCard.classList.toggle("active-motor-margin", state.selectedMotorType === "high usage");
+      }
+
+      function evaluateCell(height, width) {
+        const baseCost = state.baseGrid[height] ? state.baseGrid[height][width] : null;
+        if (baseCost === null || baseCost === undefined) {
+          return { emptyBase: true };
+        }
+
+        const mType = state.selectedMotorType;
+        let motorRef = null;
+        let motorCost = 0;
+        let motorNote = "";
+
+        if (state.liftingLoaded) {
+          motorRef = state.liftingGrid[mType]?.[height]?.[width] || null;
+          if (!motorRef) motorNote = "No lifting ref";
+        }
+
+        if (state.motorLoaded && motorRef) {
+          const matched = state.motorPrices[mType]?.[normalizeKey(motorRef)];
+          if (matched) {
+            motorCost = matched.cost;
+          } else {
+            motorNote = "No motor price";
+          }
+        }
+
+        const ctrlInfo = getSelectedControlsInfo();
+        const controlCost = ctrlInfo.cost;
+        const mcCost = motorCost + controlCost;
+        const totalCost = baseCost + mcCost;
+
+        const baseMargin = sanitizePct(state.baseMarginPct);
+        const motorMargin = getActiveMotorMarginPct();
+        const discount = sanitizePct(state.customerDiscountPct);
+
+        const baseNet = baseCost / (1 - baseMargin / 100);
+        const mcNet = mcCost / (1 - motorMargin / 100);
+        const totalNet = baseNet + mcNet;
+        const retailPrice = totalNet / (1 - discount / 100);
+        const achievedMarginPct = totalNet > 0 ? ((totalNet - totalCost) / totalNet) * 100 : 0;
+
+        return {
+          emptyBase: false,
+          baseCost,
+          motorRef,
+          motorCost,
+          motorNote,
+          controlCost,
+          controlLabels: ctrlInfo.labels,
+          mcCost,
+          totalCost,
+          baseMargin,
+          motorMargin,
+          baseNet,
+          mcNet,
+          totalNet,
+          retailPrice,
+          achievedMarginPct
+        };
+      }
+
+      function renderRefDrawer() {
+        const sections = [];
+
+        if (state.motorLoaded) {
+          for (const type of MOTOR_TYPES) {
+            const entries = Object.values(state.motorPrices[type]);
+            const rowsHtml = entries.length
+              ? entries.map(e => `<tr><td>${escapeHtml(e.name)}</td><td>${formatGBP(e.cost)}</td></tr>`).join("")
+              : `<tr><td colspan="2" style="color:var(--text-muted);">No priced entries</td></tr>`;
+            sections.push(`
+              <div class="ref-box">
+                <h3><span>${formatTypeLabel(type)} Motors</span><span>${entries.length}</span></h3>
+                <table class="ref-table"><tbody>${rowsHtml}</tbody></table>
+              </div>
+            `);
+          }
+
+          const ctrlRows = state.controls.length
+            ? state.controls.map(c => `<tr><td>${escapeHtml(c.name)}</td><td>${formatGBP(c.cost)}</td></tr>`).join("")
+            : `<tr><td colspan="2" style="color:var(--text-muted);">No controls</td></tr>`;
+          sections.push(`
+            <div class="ref-box">
+              <h3><span>Controls (Col G/H)</span><span>${state.controls.length}</span></h3>
+              <table class="ref-table"><tbody>${ctrlRows}</tbody></table>
+            </div>
+          `);
+        }
+
+        if (state.liftingLoaded) {
+          const counts = MOTOR_TYPES.map(t => {
+            let valid = 0;
+            for (const h of Object.keys(state.liftingGrid[t])) {
+              for (const w of Object.keys(state.liftingGrid[t][h])) {
+                if (state.liftingGrid[t][h][w]) valid++;
+              }
+            }
+            return `<tr><td>${formatTypeLabel(t)}</td><td>${valid} cells</td></tr>`;
+          }).join("");
+          sections.push(`
+            <div class="ref-box">
+              <h3><span>Motor Lifting Coverage</span><span>Loaded</span></h3>
+              <table class="ref-table"><tbody>${counts}</tbody></table>
+            </div>
+          `);
+        }
+
+        refGrid.innerHTML = sections.join("");
+      }
+
+      function populateLookupSelects() {
+        lookupHeight.innerHTML = '<option value="">Select...</option>' +
+          state.heights.map(h => `<option value="${h}">${h} mm</option>`).join("");
+        lookupWidth.innerHTML = '<option value="">Select...</option>' +
+          state.widths.map(w => `<option value="${w}">${w} mm</option>`).join("");
+        lookupHeight.disabled = false;
+        lookupWidth.disabled = false;
+      }
+
+      function updateToolbarLabels() {
+        if (state.activeTab === "cost") {
+          tableHeading.textContent = "Cost Matrix (£)";
+          tableSubBadge.textContent = formatTypeLabel(state.selectedMotorType);
+          exportBtn.textContent = "Export Cost CSV";
+        } else {
+          tableHeading.textContent = "Retail & Margin Matrix (£)";
+          const typeLabel = formatTypeLabel(state.selectedMotorType);
+          tableSubBadge.textContent = `Base ${sanitizePct(state.baseMarginPct)}% · ${typeLabel} M&C ${getActiveMotorMarginPct()}% · Disc ${sanitizePct(state.customerDiscountPct)}%`;
+          exportBtn.textContent = state.retailMode === "net" ? "Export Net CSV" : "Export Retail CSV";
+        }
+      }
+
+      function renderTable() {
+        updateToolbarLabels();
+        if (state.heights.length === 0 || state.widths.length === 0) return;
+
+        const thead = document.createElement("thead");
+        const headRow = document.createElement("tr");
+        const corner = document.createElement("th");
+        corner.className = "corner";
+        corner.textContent = "Height \\ Width";
+        headRow.appendChild(corner);
+
+        state.widths.forEach((w, colIdx) => {
+          const th = document.createElement("th");
+          th.textContent = `${w} mm`;
+          th.dataset.col = colIdx;
+          headRow.appendChild(th);
+        });
+        thead.appendChild(headRow);
+
+        const tbody = document.createElement("tbody");
+
+        state.heights.forEach((h, rowIdx) => {
+          const tr = document.createElement("tr");
+          const rowTh = document.createElement("th");
+          rowTh.textContent = `${h} mm`;
+          rowTh.dataset.row = rowIdx;
+          tr.appendChild(rowTh);
+
+          state.widths.forEach((w, colIdx) => {
+            const td = document.createElement("td");
+            const res = evaluateCell(h, w);
+
+            if (res.emptyBase) {
+              td.className = "blank-cell";
+              td.textContent = "—";
+            } else {
+              td.className = "cell-data";
+              td.dataset.height = h;
+              td.dataset.width = w;
+              td.dataset.row = rowIdx;
+              td.dataset.col = colIdx;
+
+              if (state.pinned && state.pinned.height === h && state.pinned.width === w) {
+                td.classList.add("pinned-cell");
+              }
+
+              if (state.activeTab === "cost") {
+                if (state.costMode === "base") {
+                  td.textContent = formatGBP(res.baseCost);
+                } else if (state.costMode === "split") {
+                  const parts = [formatGBP(res.baseCost)];
+                  if (state.motorLoaded || state.liftingLoaded) parts.push(formatGBP(res.motorCost));
+                  if (res.controlCost > 0) parts.push(formatGBP(res.controlCost));
+
+                  td.innerHTML = `
+                    <div class="cell-split">
+                      <span class="total">${formatGBP(res.totalCost)}</span>
+                      <span class="sub">${parts.join(" + ")}</span>
+                      ${res.motorRef ? `<span class="ref-tag">${escapeHtml(res.motorRef)}</span>` : ""}
+                      ${res.motorNote ? `<span class="warn-tag">${escapeHtml(res.motorNote)}</span>` : ""}
+                    </div>
+                  `;
+                } else {
+                  td.textContent = formatGBP(res.totalCost);
+                }
+              } else {
+                if (state.retailMode === "net") {
+                  td.textContent = formatGBP(res.totalNet);
+                } else if (state.retailMode === "split") {
+                  td.innerHTML = `
+                    <div class="cell-split">
+                      <span class="total">${formatGBP(res.retailPrice)}</span>
+                      <span class="sub">Net: ${formatGBP(res.totalNet)}</span>
+                      <span class="ref-tag">Cost: ${formatGBP(res.totalCost)}</span>
+                    </div>
+                  `;
+                } else {
+                  td.textContent = formatGBP(res.retailPrice);
+                }
+              }
+            }
+
+            tr.appendChild(td);
+          });
+
+          tbody.appendChild(tr);
+        });
+
+        matrixTable.innerHTML = "";
+        matrixTable.appendChild(thead);
+        matrixTable.appendChild(tbody);
+        applyZoomCSS();
+      }
+
+      // Zoom & Fit Controls
+      function applyZoomCSS() {
+        matrixTable.style.zoom = String(state.zoom);
+        zoomResetBtn.textContent = Math.round(state.zoom * 100) + "%";
+        zoomFitBtn.classList.toggle("fit-active", state.isFit);
+      }
+
+      function applyFitZoom() {
+        if (state.heights.length === 0 || state.widths.length === 0) return;
+        state.isFit = true;
+        matrixTable.style.zoom = "1";
+
+        const natW = matrixTable.scrollWidth;
+        const natH = matrixTable.scrollHeight;
+        const availW = tableScroll.clientWidth - 2;
+        const availH = tableScroll.clientHeight - 2;
+
+        if (natW > 0 && natH > 0 && availW > 0 && availH > 0) {
+          const scale = Math.min(availW / natW, availH / natH, 1);
+          state.zoom = Math.max(0.15, Math.floor(scale * 100) / 100);
+        } else {
+          state.zoom = 1;
+        }
+        applyZoomCSS();
+      }
+
+      zoomOutBtn.addEventListener("click", () => {
+        state.isFit = false;
+        state.zoom = Math.max(0.15, Math.round((state.zoom - 0.1) * 100) / 100);
+        applyZoomCSS();
+      });
+
+      zoomInBtn.addEventListener("click", () => {
+        state.isFit = false;
+        state.zoom = Math.min(1.6, Math.round((state.zoom + 0.1) * 100) / 100);
+        applyZoomCSS();
+      });
+
+      zoomResetBtn.addEventListener("click", () => {
+        state.isFit = false;
+        state.zoom = 1;
+        applyZoomCSS();
+      });
+
+      zoomFitBtn.addEventListener("click", () => {
+        applyFitZoom();
+      });
+
+      window.addEventListener("resize", () => {
+        if (state.isFit) applyFitZoom();
+      });
+
+      // Hover crosshair highlight
+      matrixTable.addEventListener("mouseover", (e) => {
+        const td = e.target.closest("td.cell-data");
+        if (!td) return;
+        clearHoverHighlights();
+        const r = td.dataset.row;
+        const c = td.dataset.col;
+        td.classList.add("hover-cell");
+        const colTh = matrixTable.querySelector(`thead th[data-col="${c}"]`);
+        const rowTh = matrixTable.querySelector(`tbody th[data-row="${r}"]`);
+        if (colTh) colTh.classList.add("hover-col");
+        if (rowTh) rowTh.classList.add("hover-row");
+      });
+
+      matrixTable.addEventListener("mouseleave", clearHoverHighlights);
+
+      function clearHoverHighlights() {
+        matrixTable.querySelectorAll(".hover-cell, .hover-col, .hover-row").forEach(el => {
+          el.classList.remove("hover-cell", "hover-col", "hover-row");
+        });
+      }
+
+      // Pin Cell Breakdown
+      matrixTable.addEventListener("click", (e) => {
+        const td = e.target.closest("td.cell-data");
+        if (!td) return;
+        const h = parseInt(td.dataset.height, 10);
+        const w = parseInt(td.dataset.width, 10);
+        state.pinned = { height: h, width: w };
+        lookupHeight.value = String(h);
+        lookupWidth.value = String(w);
+        renderTable();
+        updateBreakdown();
+      });
+
+      function updateBreakdown() {
+        if (!state.pinned) {
+          breakdownBar.classList.remove("visible");
+          return;
+        }
+        const { height, width } = state.pinned;
+        const res = evaluateCell(height, width);
+        if (res.emptyBase) {
+          breakdownBar.classList.remove("visible");
+          return;
+        }
+
+        const refText = res.motorRef
+          ? (res.motorNote ? `${res.motorRef} (${res.motorNote})` : res.motorRef)
+          : (res.motorNote || "—");
+
+        if (state.activeTab === "cost") {
+          breakdownValues.innerHTML = `
+            <span>Size: <strong>${height} mm × ${width} mm</strong></span>
+            <span>Motor Type: <strong>${formatTypeLabel(state.selectedMotorType)}</strong></span>
+            <span>Motor Ref: <strong style="color:var(--purple);">${escapeHtml(refText)}</strong></span>
+            <span>Base Cost: <strong>${formatGBP(res.baseCost)}</strong></span>
+            <span>Motor Cost: <strong>${formatGBP(res.motorCost)}</strong></span>
+            <span>Controls: <strong>${formatGBP(res.controlCost)}</strong></span>
+            <span>Total Cost: <strong style="color:var(--primary); font-size:0.98rem;">${formatGBP(res.totalCost)}</strong></span>
+          `;
+        } else {
+          breakdownValues.innerHTML = `
+            <span>Size: <strong>${height} mm × ${width} mm</strong></span>
+            <span>Motor Type: <strong>${formatTypeLabel(state.selectedMotorType)}</strong></span>
+            <span>Total Cost: <strong>${formatGBP(res.totalCost)}</strong></span>
+            <span>Base Net (${res.baseMargin}%): <strong>${formatGBP(res.baseNet)}</strong></span>
+            <span>M&amp;C Net (${res.motorMargin}%): <strong>${formatGBP(res.mcNet)}</strong></span>
+            <span>Total Net: <strong style="color:var(--accent);">${formatGBP(res.totalNet)}</strong> (${res.achievedMarginPct.toFixed(1)}% margin)</span>
+            <span>Discount: <strong>${sanitizePct(state.customerDiscountPct)}%</strong></span>
+            <span>Retail Price: <strong style="color:var(--primary); font-size:0.98rem;">${formatGBP(res.retailPrice)}</strong></span>
+          `;
+        }
+
+        breakdownBar.classList.add("visible");
+      }
+
+      // Tab Switching
+      tabButtons.forEach(btn => {
+        btn.addEventListener("click", () => {
+          const tab = btn.dataset.tab;
+          if (tab === state.activeTab) return;
+          state.activeTab = tab;
+
+          tabButtons.forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
+
+          if (tab === "cost") {
+            costModeGroup.style.display = "inline-flex";
+            retailModeGroup.style.display = "none";
+            retailInputsWrap.style.display = "none";
+          } else {
+            costModeGroup.style.display = "none";
+            retailModeGroup.style.display = "inline-flex";
+            retailInputsWrap.style.display = "grid";
+          }
+
+          renderTable();
+          updateBreakdown();
+          if (state.isFit) applyFitZoom();
+        });
+      });
+
+      function onMarginOrDiscountChange() {
+        const bm = Number(baseMarginInput.value);
+        const sm = Number(stdMarginInput.value);
+        const hm = Number(hsMarginInput.value);
+        const um = Number(huMarginInput.value);
+        const cd = Number(discountInput.value);
+
+        if (bm >= 100 || sm >= 100 || hm >= 100 || um >= 100 || cd >= 100) {
+          showError("Margin and Customer's Discount percentages must be below 100%.");
+        } else {
+          showError("");
+        }
+
+        state.baseMarginPct = sanitizePct(bm);
+        state.motorMargins["standard"] = sanitizePct(sm);
+        state.motorMargins["high speed"] = sanitizePct(hm);
+        state.motorMargins["high usage"] = sanitizePct(um);
+        state.customerDiscountPct = sanitizePct(cd);
+
+        renderTable();
+        updateBreakdown();
+      }
+
+      baseMarginInput.addEventListener("input", onMarginOrDiscountChange);
+      stdMarginInput.addEventListener("input", onMarginOrDiscountChange);
+      hsMarginInput.addEventListener("input", onMarginOrDiscountChange);
+      huMarginInput.addEventListener("input", onMarginOrDiscountChange);
+      discountInput.addEventListener("input", onMarginOrDiscountChange);
+
+      motorTypeSelect.addEventListener("change", () => {
+        state.selectedMotorType = motorTypeSelect.value;
+        highlightActiveMarginField();
+        renderTable();
+        updateBreakdown();
+      });
+
+      function onLookupChange() {
+        const h = parseInt(lookupHeight.value, 10);
+        const w = parseInt(lookupWidth.value, 10);
+        if (!Number.isFinite(h) || !Number.isFinite(w)) return;
+
+        state.pinned = { height: h, width: w };
+        renderTable();
+        updateBreakdown();
+
+        const targetCell = matrixTable.querySelector(`td[data-height="${h}"][data-width="${w}"]`);
+        if (targetCell) {
+          targetCell.scrollIntoView({ behavior: "smooth", block: "center", inline: "center" });
+        }
+      }
+
+      lookupHeight.addEventListener("change", onLookupChange);
+      lookupWidth.addEventListener("change", onLookupChange);
+
+      clearPinBtn.addEventListener("click", () => {
+        state.pinned = null;
+        renderTable();
+        updateBreakdown();
+      });
+
+      toggleRefBtn.addEventListener("click", () => {
+        const open = refDrawer.classList.toggle("visible");
+        toggleRefBtn.textContent = open ? "Hide Motor Data" : "Show Motor Data";
+      });
+
+      costModeGroup.querySelectorAll("button").forEach(btn => {
+        btn.addEventListener("click", () => {
+          costModeGroup.querySelectorAll("button").forEach(b => b.classList.remove("active"));
+          btn.classList.add("active");
+          state.costMode = btn.dataset.costMode;
+          renderTable();
+          updateBreakdown();
+        });
+      });
+
+      retailModeGroup.querySelectorAll("button").forEach(btn => {
+        btn.addEventListener("click", () => {
+          retailModeGroup.querySelectorAll("button").forEach(b => b.classList.remove("active"));
+          btn.classList.add("active");
+          state.retailMode = btn.dataset.retailMode;
+          renderTable();
+          updateBreakdown();
+        });
+      });
+
+      reloadGithubBtn.addEventListener("click", loadFromGithub);
+
+      excelFileInput.addEventListener("change", (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        handleLocalExcelFile(file);
+        e.target.value = "";
+      });
+
+      emptyState.addEventListener("dragover", (e) => {
+        e.preventDefault();
+        emptyState.classList.add("dragover");
+      });
+      emptyState.addEventListener("dragleave", () => {
+        emptyState.classList.remove("dragover");
+      });
+      emptyState.addEventListener("drop", (e) => {
+        e.preventDefault();
+        emptyState.classList.remove("dragover");
+        const file = e.dataTransfer.files[0];
+        if (!file) return;
+        handleLocalExcelFile(file);
+      });
+
+      exportBtn.addEventListener("click", () => {
+        if (state.heights.length === 0) return;
+        const lines = [];
+        const header = ["stock_code", "height", ...state.widths.map(w => `w${w}`)];
+        lines.push(header.join(","));
+
+        for (const h of state.heights) {
+          const row = [state.stockCode || "", h];
+          for (const w of state.widths) {
+            const res = evaluateCell(h, w);
+            if (res.emptyBase) {
+              row.push("");
+            } else if (state.activeTab === "cost") {
+              row.push(res.totalCost.toFixed(2));
+            } else if (state.retailMode === "net") {
+              row.push(res.totalNet.toFixed(2));
+            } else {
+              row.push(res.retailPrice.toFixed(2));
+            }
+          }
+          lines.push(row.join(","));
+        }
+
+        const blob = new Blob([lines.join("\r\n")], { type: "text/csv;charset=utf-8;" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        const codePrefix = state.stockCode ? `${state.stockCode}_` : "";
+        const typeSuffix = state.selectedMotorType.replace(/\s+/g, "_");
+        const modeSuffix = state.activeTab === "cost"
+          ? "cost"
+          : (state.retailMode === "net" ? "net" : "retail");
+        a.download = `${codePrefix}${typeSuffix}_${modeSuffix}_prices.csv`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      });
+
+      // Check session unlock state on startup
+      try {
+        if (sessionStorage.getItem(AUTH_STORAGE_KEY) === "1") {
+          unlockApp();
+        } else {
+          setTimeout(() => authPasswordInput.focus(), 50);
+        }
+      } catch (e) {
+        setTimeout(() => authPasswordInput.focus(), 50);
+      }
+    })();
+  </script>
+</body>
+</html>
