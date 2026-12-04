@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Roller Shutter Cost Matrix, Retail &amp; Profit</title>
+  <title>Roller Shutter Cost Matrix, Retail, Profit &amp; Comparison</title>
   <!-- SheetJS for reading Excel workbooks -->
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <style>
@@ -24,6 +24,8 @@
       --purple-soft: #f5f3ff;
       --green: #15803d;
       --green-soft: #f0fdf4;
+      --orange: #c2410c;
+      --orange-soft: #fff7ed;
       --amber-soft: #fffbeb;
       --amber-border: #fde68a;
       --highlight-strong: #fde68a;
@@ -190,6 +192,12 @@
       border-color: #bbf7d0;
     }
 
+    .badge.orange {
+      background: var(--orange-soft);
+      color: var(--orange);
+      border-color: #fed7aa;
+    }
+
     .import-actions {
       display: flex;
       flex-wrap: wrap;
@@ -251,6 +259,12 @@
     .btn.small {
       padding: 5px 10px;
       font-size: 0.79rem;
+    }
+
+    .btn.heatmap-active {
+      background: var(--orange-soft);
+      border-color: #fb923c;
+      color: var(--orange);
     }
 
     /* Main Workspace: Left Sidebar + Right Main */
@@ -336,6 +350,16 @@
 
     .tab-btn.profit-tab.active span.tab-sub {
       color: #166534;
+    }
+
+    .tab-btn.compare-tab.active {
+      background: var(--orange-soft);
+      border-color: #fed7aa;
+      color: var(--orange);
+    }
+
+    .tab-btn.compare-tab.active span.tab-sub {
+      color: #9a3412;
     }
 
     .sidebar-divider {
@@ -649,6 +673,11 @@
       border-color: #bbf7d0;
     }
 
+    .breakdown-bar.compare-bar {
+      background: var(--orange-soft);
+      border-color: #fed7aa;
+    }
+
     .breakdown-bar.visible {
       display: flex;
     }
@@ -690,12 +719,35 @@
       display: flex;
       align-items: center;
       gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .heatmap-legend {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.74rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+    }
+
+    .heatmap-bar {
+      width: 96px;
+      height: 10px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #60a5fa 0%, #dbeafe 28%, #ffffff 50%, #fde68a 74%, #f87171 100%);
+      border: 1px solid var(--border-strong);
     }
 
     .zoom-controls {
       display: inline-flex;
       align-items: center;
       gap: 6px;
+      flex-wrap: wrap;
     }
 
     .zoom-pill {
@@ -802,6 +854,16 @@
       font-weight: 600;
     }
 
+    table.matrix td.diff-pos {
+      color: #991b1b;
+      font-weight: 600;
+    }
+
+    table.matrix td.diff-neg {
+      color: #1e40af;
+      font-weight: 600;
+    }
+
     table.matrix td.blank-cell {
       background: #f8fafc;
       color: #94a3b8;
@@ -822,11 +884,13 @@
 
     table.matrix td.hover-cell {
       background: #dbeafe !important;
+      color: #1e293b !important;
       font-weight: 700;
     }
 
     table.matrix td.pinned-cell {
       background: var(--highlight-strong) !important;
+      color: #1e293b !important;
       outline: 2px solid #d97706;
       outline-offset: -2px;
       font-weight: 700;
@@ -841,7 +905,7 @@
 
     .cell-split .total {
       font-weight: 700;
-      color: var(--text);
+      color: inherit;
     }
 
     .cell-split .total.profit-val {
@@ -936,6 +1000,7 @@
           <span id="stockBadge" class="badge" style="display:none;"></span>
           <span id="liftingBadge" class="badge purple" style="display:none;"></span>
           <span id="motorBadge" class="badge accent" style="display:none;"></span>
+          <span id="oldBadge" class="badge orange" style="display:none;"></span>
         </h1>
         <p>Connected to <code>https://rob-hyrons.github.io/Cost-up/</code> — auto-loads Excel workbook or import manually.</p>
       </div>
@@ -970,6 +1035,10 @@
           <span>Profit Matrix</span>
           <span class="tab-sub">Profit per sale (£ &amp; margin %)</span>
         </button>
+        <button id="tabCompareBtn" class="tab-btn compare-tab" type="button" data-tab="compare">
+          <span>Price Comparison</span>
+          <span class="tab-sub">New retail vs Old Prices</span>
+        </button>
 
         <div class="sidebar-divider"></div>
 
@@ -981,6 +1050,7 @@
           <div>Grid Size:<strong id="gridDims">—</strong></div>
           <div>Lifting Tab:<strong id="liftingTabName">—</strong></div>
           <div>Motor Cost Tab:<strong id="motorTabName">—</strong></div>
+          <div>Old Prices Tab:<strong id="oldTabName">—</strong></div>
         </div>
       </aside>
 
@@ -1029,13 +1099,19 @@
                   <button type="button" data-profit-mode="split">Split (Base + M&amp;C)</button>
                 </div>
 
+                <div id="compareModeGroup" class="segmented" role="group" aria-label="Comparison display mode" style="display:none;">
+                  <button type="button" class="active" data-compare-mode="diff">Diff (£)</button>
+                  <button type="button" data-compare-mode="pct">Diff (%)</button>
+                  <button type="button" data-compare-mode="split">New vs Old Split</button>
+                </div>
+
                 <button id="toggleRefBtn" class="btn small" type="button" style="display:none;">
                   Show Motor Data
                 </button>
               </div>
             </div>
 
-            <!-- Retail & Margin Inputs (visible on Retail and Margin & Profit Matrix tabs) -->
+            <!-- Retail & Margin Inputs (visible on Retail, Profit, and Comparison tabs) -->
             <div id="retailInputsWrap" class="margin-inputs-grid" style="display:none;">
               <div class="margin-field">
                 <div class="margin-field-head">
@@ -1121,9 +1197,18 @@
             <div class="table-toolbar-title">
               <span id="tableHeading">Cost Matrix (£)</span>
               <span id="tableSubBadge" class="badge"></span>
+              <div id="heatmapLegend" class="heatmap-legend" style="display:none;">
+                <span>Lower</span>
+                <span class="heatmap-bar"></span>
+                <span>Higher</span>
+                <span id="heatmapMaxLabel"></span>
+              </div>
             </div>
 
             <div class="zoom-controls">
+              <button id="heatmapToggleBtn" class="btn small heatmap-active" type="button" style="display:none;">
+                Heat Map: ON
+              </button>
               <div class="zoom-pill">
                 <button id="zoomOutBtn" type="button" title="Zoom Out (−)">−</button>
                 <button id="zoomResetBtn" class="zoom-readout" type="button" title="Reset to 100%">100%</button>
@@ -1140,7 +1225,8 @@
               <strong>Expected Excel Tabs</strong> (spaces or underscores are matched automatically):<br />
               • <strong><code>95mm Base Cost</code></strong> — Column B = Height, Row 1 (from C1) = Widths, cells = base price (£).<br />
               • <strong><code>Motor_Lifting</code></strong> — Column A = Lifting type (<code>Standard</code>, <code>Hi speed</code> / <code>High speed</code>, <code>Hi-usage</code> / <code>High usage</code>), Column B = Height, Row 2 (from C2) = Widths, cells = motor reference.<br />
-              • <strong><code>Motor_Cost</code></strong> — Row 1 headers identify <code>Standard</code> (col A/B), <code>Hi speed</code> (col C/D), <code>Hi-usage</code> (col E/F), and <code>Control</code> (col G/H).
+              • <strong><code>Motor_Cost</code></strong> — Row 1 headers identify <code>Standard</code> (col A/B), <code>Hi speed</code> (col C/D), <code>Hi-usage</code> (col E/F), and <code>Control</code> (col G/H).<br />
+              • <strong><code>Old Prices</code></strong> — Old retail prices (before discounts) by height and width for price comparison.
             </div>
           </div>
 
@@ -1169,13 +1255,14 @@
       const MOTOR_TYPES = ["standard", "high speed", "high usage"];
 
       const state = {
-        activeTab: "cost", // "cost" | "retail" | "profit"
+        activeTab: "cost", // "cost" | "retail" | "profit" | "compare"
 
         workbookSource: "",
         workbookFileName: "",
         baseTabName: "",
         liftingTabName: "",
         motorTabName: "",
+        oldTabName: "",
 
         stockCode: "",
         widths: [],
@@ -1197,10 +1284,21 @@
         },
         controls: [],
 
+        oldLoaded: false,
+        oldPricesMode: "flat", // "flat" | "byType"
+        oldPricesFlat: {},
+        oldPricesByType: {
+          "standard": {},
+          "high speed": {},
+          "high usage": {}
+        },
+
         selectedMotorType: "standard",
         costMode: "total",     // "total" | "split" | "base"
         retailMode: "retail",  // "retail" | "net" | "split"
         profitMode: "profit",  // "profit" | "margin" | "split"
+        compareMode: "diff",   // "diff" | "pct" | "split"
+        heatMapEnabled: true,
 
         baseMarginPct: 0,
         motorMargins: {
@@ -1233,12 +1331,14 @@
       const stockBadge = document.getElementById("stockBadge");
       const liftingBadge = document.getElementById("liftingBadge");
       const motorBadge = document.getElementById("motorBadge");
+      const oldBadge = document.getElementById("oldBadge");
 
       const workbookSourceEl = document.getElementById("workbookSource");
       const workbookFileNameEl = document.getElementById("workbookFileName");
       const baseTabNameEl = document.getElementById("baseTabName");
       const liftingTabNameEl = document.getElementById("liftingTabName");
       const motorTabNameEl = document.getElementById("motorTabName");
+      const oldTabNameEl = document.getElementById("oldTabName");
       const gridDimsEl = document.getElementById("gridDims");
 
       const motorTypeSelect = document.getElementById("motorTypeSelect");
@@ -1247,6 +1347,7 @@
       const costModeGroup = document.getElementById("costModeGroup");
       const retailModeGroup = document.getElementById("retailModeGroup");
       const profitModeGroup = document.getElementById("profitModeGroup");
+      const compareModeGroup = document.getElementById("compareModeGroup");
       const retailInputsWrap = document.getElementById("retailInputsWrap");
 
       const baseMarginInput = document.getElementById("baseMarginInput");
@@ -1273,6 +1374,9 @@
       const tableToolbar = document.getElementById("tableToolbar");
       const tableHeading = document.getElementById("tableHeading");
       const tableSubBadge = document.getElementById("tableSubBadge");
+      const heatmapLegend = document.getElementById("heatmapLegend");
+      const heatmapMaxLabel = document.getElementById("heatmapMaxLabel");
+      const heatmapToggleBtn = document.getElementById("heatmapToggleBtn");
       const zoomOutBtn = document.getElementById("zoomOutBtn");
       const zoomResetBtn = document.getElementById("zoomResetBtn");
       const zoomInBtn = document.getElementById("zoomInBtn");
@@ -1409,6 +1513,21 @@
           minimumFractionDigits: 2,
           maximumFractionDigits: 2
         });
+      }
+
+      function formatSignedGBP(val) {
+        if (val === null || val === undefined || Number.isNaN(val)) return "";
+        const sign = val > 0.004 ? "+" : (val < -0.004 ? "−" : "");
+        return sign + "£" + Math.abs(val).toLocaleString("en-GB", {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2
+        });
+      }
+
+      function formatSignedPct(val) {
+        if (val === null || val === undefined || Number.isNaN(val)) return "";
+        const sign = val > 0.04 ? "+" : (val < -0.04 ? "−" : "");
+        return sign + Math.abs(val).toFixed(1) + "%";
       }
 
       function escapeHtml(str) {
@@ -1659,6 +1778,120 @@
         motorBadge.style.display = "inline-flex";
       }
 
+      // 4. Parse Old Prices tab (supports flat Height x Width matrix OR per-motor-type matrix)
+      function parseOldPricesRows(rawRows, tabName) {
+        if (!rawRows || rawRows.length < 2) {
+          throw new Error(`Tab "${tabName}" is empty.`);
+        }
+
+        // Locate width header row (check first 4 rows for >= 3 width headers)
+        let headerRowIdx = -1;
+        let widthCols = [];
+        for (let r = 0; r < Math.min(4, rawRows.length); r++) {
+          const candidateRow = rawRows[r] || [];
+          const found = [];
+          for (let c = 0; c < candidateRow.length; c++) {
+            const w = parseWidthHeader(candidateRow[c]);
+            if (w !== null) found.push({ index: c, width: w });
+          }
+          if (found.length >= 3) {
+            headerRowIdx = r;
+            widthCols = found;
+            break;
+          }
+        }
+
+        if (headerRowIdx === -1 || widthCols.length === 0) {
+          throw new Error(`Could not detect width headers (e.g. w1900 or 1900) in tab "${tabName}".`);
+        }
+
+        const header = rawRows[headerRowIdx];
+        const firstWidthCol = widthCols[0].index;
+
+        // Check whether data rows use Col A for motor lifting type
+        let byTypeRows = 0;
+        for (let r = headerRowIdx + 1; r < rawRows.length; r++) {
+          const row = rawRows[r];
+          if (!row) continue;
+          if (normalizeMotorType(row[0]) && parseHeightVal(row[1]) !== null) {
+            byTypeRows++;
+          }
+        }
+
+        const flatGrid = {};
+        const byTypeGrid = {
+          "standard": {},
+          "high speed": {},
+          "high usage": {}
+        };
+        let loadedCount = 0;
+
+        if (byTypeRows > 0) {
+          for (let r = headerRowIdx + 1; r < rawRows.length; r++) {
+            const row = rawRows[r];
+            if (!row || row.every(c => c === "")) continue;
+            const mType = normalizeMotorType(row[0]);
+            const hVal = parseHeightVal(row[1]);
+            if (!mType || hVal === null) continue;
+
+            if (!byTypeGrid[mType][hVal]) byTypeGrid[mType][hVal] = {};
+            for (const wc of widthCols) {
+              const price = parseBasePrice(row[wc.index]);
+              if (price !== null) {
+                byTypeGrid[mType][hVal][wc.width] = price;
+                loadedCount++;
+              }
+            }
+          }
+          state.oldPricesMode = "byType";
+          state.oldPricesByType = byTypeGrid;
+          state.oldPricesFlat = {};
+        } else {
+          // Determine height column before firstWidthCol
+          let heightColIdx = -1;
+          for (let c = 0; c < firstWidthCol; c++) {
+            if (/height/i.test(header[c] || "")) {
+              heightColIdx = c;
+              break;
+            }
+          }
+          if (heightColIdx === -1) {
+            heightColIdx = firstWidthCol >= 2 ? 1 : 0;
+          }
+
+          for (let r = headerRowIdx + 1; r < rawRows.length; r++) {
+            const row = rawRows[r];
+            if (!row || row.every(c => c === "")) continue;
+            let hVal = parseHeightVal(row[heightColIdx]);
+            if (hVal === null && heightColIdx !== 0 && firstWidthCol >= 1) {
+              hVal = parseHeightVal(row[0]);
+            }
+            if (hVal === null) continue;
+
+            if (!flatGrid[hVal]) flatGrid[hVal] = {};
+            for (const wc of widthCols) {
+              const price = parseBasePrice(row[wc.index]);
+              if (price !== null) {
+                flatGrid[hVal][wc.width] = price;
+                loadedCount++;
+              }
+            }
+          }
+          state.oldPricesMode = "flat";
+          state.oldPricesFlat = flatGrid;
+        }
+
+        if (loadedCount === 0) {
+          throw new Error(`No valid old retail prices were found in tab "${tabName}".`);
+        }
+
+        state.oldLoaded = true;
+        state.oldTabName = tabName;
+        oldTabNameEl.textContent = tabName;
+        oldBadge.textContent = `Old Prices: ${loadedCount} cells`;
+        oldBadge.style.display = "inline-flex";
+      }
+
       // Process Excel ArrayBuffer
       function loadExcelArrayBuffer(arrayBuffer, fileName, sourceLabel) {
         showError("");
@@ -1692,27 +1925,34 @@
             ["motorcost", "motorcosts", "motorandcontrols", "motorcontrols"],
             /motorcost/
           );
-
-          const missing = [];
-          if (!baseSheetName) missing.push("95mm Base Cost");
-          if (!liftingSheetName) missing.push("Motor_Lifting");
-          if (!motorSheetName) missing.push("Motor_Cost");
+          const oldSheetName = findMatchingSheet(
+            sheetNames,
+            ["oldprices", "oldprice", "oldretailprices", "oldretail"],
+            /oldprice/
+          );
 
           if (!baseSheetName) {
             throw new Error(
-              `Could not find tab(s): ${missing.join(", ")}. Found tabs: ${sheetNames.join(", ")}`
+              `Could not find "95mm Base Cost" tab. Found tabs: ${sheetNames.join(", ")}`
             );
           }
 
+          // Reset optional tab states
           state.liftingLoaded = false;
           state.motorLoaded = false;
+          state.oldLoaded = false;
           state.liftingTabName = "Not found";
           state.motorTabName = "Not found";
+          state.oldTabName = "Not found";
           liftingTabNameEl.textContent = "Not found";
           motorTabNameEl.textContent = "Not found";
+          oldTabNameEl.textContent = "Not found";
           liftingBadge.style.display = "none";
           motorBadge.style.display = "none";
+          oldBadge.style.display = "none";
           state.controls = [];
+          state.oldPricesFlat = {};
+          state.oldPricesByType = { "standard": {}, "high speed": {}, "high usage": {} };
 
           parseBaseRows(sheetToRows(workbook.Sheets[baseSheetName]), baseSheetName);
 
@@ -1720,13 +1960,17 @@
           if (liftingSheetName) {
             parseLiftingRows(sheetToRows(workbook.Sheets[liftingSheetName]), liftingSheetName);
           } else {
-            warnings.push(`Motor_Lifting tab not found (found: ${sheetNames.join(", ")})`);
+            warnings.push("Motor_Lifting tab not found");
           }
 
           if (motorSheetName) {
             parseMotorRows(sheetToRows(workbook.Sheets[motorSheetName]), motorSheetName);
           } else {
-            warnings.push(`Motor_Cost tab not found (found: ${sheetNames.join(", ")})`);
+            warnings.push("Motor_Cost tab not found");
+          }
+
+          if (oldSheetName) {
+            parseOldPricesRows(sheetToRows(workbook.Sheets[oldSheetName]), oldSheetName);
           }
 
           state.workbookSource = sourceLabel;
@@ -1735,7 +1979,7 @@
           workbookFileNameEl.textContent = fileName;
 
           if (warnings.length > 0) {
-            showError("Workbook loaded with warning: " + warnings.join(" | "));
+            showError("Workbook loaded with warning: " + warnings.join(" | ") + ` (Found tabs: ${sheetNames.join(", ")})`);
           }
 
           populateLookupSelects();
@@ -1918,6 +2162,14 @@
         huMarginCard.classList.toggle("active-motor-margin", state.selectedMotorType === "high usage");
       }
 
+      function getOldRetailForCell(height, width) {
+        if (!state.oldLoaded) return null;
+        if (state.oldPricesMode === "byType") {
+          return state.oldPricesByType[state.selectedMotorType]?.[height]?.[width] ?? null;
+        }
+        return state.oldPricesFlat[height]?.[width] ?? null;
+      }
+
       function evaluateCell(height, width) {
         const baseCost = state.baseGrid[height] ? state.baseGrid[height][width] : null;
         if (baseCost === null || baseCost === undefined) {
@@ -1962,6 +2214,10 @@
         const totalProfit = totalNet - totalCost;
         const achievedMarginPct = totalNet > 0 ? (totalProfit / totalNet) * 100 : 0;
 
+        const oldRetail = getOldRetailForCell(height, width);
+        const diffPrice = oldRetail !== null ? (retailPrice - oldRetail) : null;
+        const diffPct = (oldRetail !== null && oldRetail > 0) ? ((retailPrice - oldRetail) / oldRetail) * 100 : null;
+
         return {
           emptyBase: false,
           baseCost,
@@ -1981,8 +2237,62 @@
           baseProfit,
           mcProfit,
           totalProfit,
-          achievedMarginPct
+          achievedMarginPct,
+          oldRetail,
+          diffPrice,
+          diffPct
         };
+      }
+
+      // Heat map color generator (diverging: blue for negative, amber->red for positive)
+      function lerp(a, b, t) {
+        return Math.round(a + (b - a) * t);
+      }
+
+      function getHeatMapStyle(val, maxAbs) {
+        if (!state.heatMapEnabled || val === null || val === undefined || !maxAbs || maxAbs <= 0) {
+          return { bg: "", fg: "" };
+        }
+        if (Math.abs(val) < 0.0001) {
+          return { bg: "#ffffff", fg: "#1e293b" };
+        }
+
+        const rawRatio = Math.min(1, Math.abs(val) / maxAbs);
+        const t = Math.pow(rawRatio, 0.85);
+
+        if (val > 0) {
+          // Warm cream -> amber -> coral red
+          let r, g, b;
+          if (t <= 0.5) {
+            const u = t / 0.5;
+            r = lerp(255, 253, u);
+            g = lerp(251, 224, u);
+            b = lerp(235, 110, u);
+          } else {
+            const u = (t - 0.5) / 0.5;
+            r = lerp(253, 248, u);
+            g = lerp(224, 113, u);
+            b = lerp(110, 113, u);
+          }
+          const fg = t > 0.65 ? "#7f1d1d" : "#78350f";
+          return { bg: `rgb(${r}, ${g}, ${b})`, fg };
+        } else {
+          // Ice -> sky -> deeper blue
+          let r, g, b;
+          if (t <= 0.5) {
+            const u = t / 0.5;
+            r = lerp(240, 186, u);
+            g = lerp(249, 230, u);
+            b = lerp(255, 253, u);
+          } else {
+            const u = (t - 0.5) / 0.5;
+            r = lerp(186, 96, u);
+            g = lerp(230, 165, u);
+            b = lerp(253, 250, u);
+          }
+          const fg = t > 0.55 ? "#1e3a8a" : "#0c4a6e";
+          return { bg: `rgb(${r}, ${g}, ${b})`, fg };
+        }
       }
 
       function renderRefDrawer() {
@@ -2043,29 +2353,85 @@
         lookupWidth.disabled = false;
       }
 
-      function updateToolbarLabels() {
+      function updateToolbarLabels(maxHeatVal) {
         tableSubBadge.className = "badge";
+        const typeLabel = formatTypeLabel(state.selectedMotorType);
+        const marginSummary = `Base ${sanitizePct(state.baseMarginPct)}% · ${typeLabel} M&C ${getActiveMotorMarginPct()}% · Disc ${sanitizePct(state.customerDiscountPct)}%`;
+
+        heatmapLegend.style.display = "none";
+        heatmapToggleBtn.style.display = "none";
+
         if (state.activeTab === "cost") {
           tableHeading.textContent = "Cost Matrix (£)";
-          tableSubBadge.textContent = formatTypeLabel(state.selectedMotorType);
+          tableSubBadge.textContent = typeLabel;
           exportBtn.textContent = "Export Cost CSV";
         } else if (state.activeTab === "retail") {
           tableHeading.textContent = "Retail & Margin Matrix (£)";
-          const typeLabel = formatTypeLabel(state.selectedMotorType);
-          tableSubBadge.textContent = `Base ${sanitizePct(state.baseMarginPct)}% · ${typeLabel} M&C ${getActiveMotorMarginPct()}% · Disc ${sanitizePct(state.customerDiscountPct)}%`;
+          tableSubBadge.textContent = marginSummary;
           exportBtn.textContent = state.retailMode === "net" ? "Export Net CSV" : "Export Retail CSV";
-        } else {
+        } else if (state.activeTab === "profit") {
           tableHeading.textContent = "Profit per Sale Matrix (£)";
-          const typeLabel = formatTypeLabel(state.selectedMotorType);
           tableSubBadge.className = "badge green";
-          tableSubBadge.textContent = `Base ${sanitizePct(state.baseMarginPct)}% · ${typeLabel} M&C ${getActiveMotorMarginPct()}% · Disc ${sanitizePct(state.customerDiscountPct)}%`;
+          tableSubBadge.textContent = marginSummary;
           exportBtn.textContent = "Export Profit CSV";
+        } else {
+          tableHeading.textContent = "Price Comparison (New Retail vs Old Prices)";
+          tableSubBadge.className = "badge orange";
+          tableSubBadge.textContent = marginSummary;
+          exportBtn.textContent = state.compareMode === "pct" ? "Export % Diff CSV" : "Export £ Diff CSV";
+
+          heatmapToggleBtn.style.display = "inline-flex";
+          heatmapToggleBtn.classList.toggle("heatmap-active", state.heatMapEnabled);
+          heatmapToggleBtn.textContent = state.heatMapEnabled ? "Heat Map: ON" : "Heat Map: OFF";
+
+          if (state.heatMapEnabled && state.oldLoaded) {
+            heatmapLegend.style.display = "inline-flex";
+            heatmapMaxLabel.textContent = state.compareMode === "pct"
+              ? `(Max ±${maxHeatVal.toFixed(1)}%)`
+              : `(Max ±${formatGBP(maxHeatVal)})`;
+          }
         }
       }
 
       function renderTable() {
-        updateToolbarLabels();
-        if (state.heights.length === 0 || state.widths.length === 0) return;
+        if (state.heights.length === 0 || state.widths.length === 0) {
+          updateToolbarLabels(0);
+          return;
+        }
+
+        // Pre-pass to find max absolute differential for heat map when on Compare tab
+        let maxHeatAbs = 0;
+        const cellCache = {};
+        for (const h of state.heights) {
+          cellCache[h] = {};
+          for (const w of state.widths) {
+            const res = evaluateCell(h, w);
+            cellCache[h][w] = res;
+            if (state.activeTab === "compare" && !res.emptyBase && res.diffPrice !== null) {
+              const metric = state.compareMode === "pct" ? res.diffPct : res.diffPrice;
+              if (metric !== null && Math.abs(metric) > maxHeatAbs) {
+                maxHeatAbs = Math.abs(metric);
+              }
+            }
+          }
+        }
+
+        updateToolbarLabels(maxHeatAbs);
+
+        if (state.activeTab === "compare" && !state.oldLoaded) {
+          matrixTable.innerHTML = `
+            <tbody>
+              <tr>
+                <td style="text-align:center; padding:40px; border:none; color:var(--text-muted);">
+                  <strong>No "Old Prices" tab found in the loaded workbook.</strong><br />
+                  Add a tab named <code>Old Prices</code> to your Excel file and reload to compare new retail prices against old retail prices.
+                </td>
+              </tr>
+            </tbody>
+          `;
+          applyZoomCSS();
+          return;
+        }
 
         const thead = document.createElement("thead");
         const headRow = document.createElement("tr");
@@ -2093,7 +2459,7 @@
 
           state.widths.forEach((w, colIdx) => {
             const td = document.createElement("td");
-            const res = evaluateCell(h, w);
+            const res = cellCache[h][w];
 
             if (res.emptyBase) {
               td.className = "blank-cell";
@@ -2142,8 +2508,7 @@
                 } else {
                   td.textContent = formatGBP(res.retailPrice);
                 }
-              } else {
-                // Profit Matrix tab
+              } else if (state.activeTab === "profit") {
                 if (state.profitMode === "margin") {
                   td.innerHTML = `
                     <div class="cell-split">
@@ -2162,6 +2527,35 @@
                 } else {
                   td.classList.add("profit-cell");
                   td.textContent = formatGBP(res.totalProfit);
+                }
+              } else {
+                // Price Comparison tab
+                if (res.oldRetail === null) {
+                  td.className = "blank-cell";
+                  td.textContent = "—";
+                } else {
+                  const metric = state.compareMode === "pct" ? res.diffPct : res.diffPrice;
+                  const heat = getHeatMapStyle(metric, maxHeatAbs);
+                  if (heat.bg) {
+                    td.style.backgroundColor = heat.bg;
+                    td.style.color = heat.fg;
+                  } else {
+                    if (res.diffPrice > 0.004) td.classList.add("diff-pos");
+                    else if (res.diffPrice < -0.004) td.classList.add("diff-neg");
+                  }
+
+                  if (state.compareMode === "pct") {
+                    td.textContent = formatSignedPct(res.diffPct);
+                  } else if (state.compareMode === "split") {
+                    td.innerHTML = `
+                      <div class="cell-split">
+                        <span class="total">${formatSignedGBP(res.diffPrice)} (${formatSignedPct(res.diffPct)})</span>
+                        <span class="sub" style="color:inherit; opacity:0.85;">New: ${formatGBP(res.retailPrice)} · Old: ${formatGBP(res.oldRetail)}</span>
+                      </div>
+                    `;
+                  } else {
+                    td.textContent = formatSignedGBP(res.diffPrice);
+                  }
                 }
               }
             }
@@ -2226,6 +2620,11 @@
         applyFitZoom();
       });
 
+      heatmapToggleBtn.addEventListener("click", () => {
+        state.heatMapEnabled = !state.heatMapEnabled;
+        renderTable();
+      });
+
       window.addEventListener("resize", () => {
         if (state.isFit) applyFitZoom();
       });
@@ -2282,6 +2681,7 @@
           : (res.motorNote || "—");
 
         breakdownBar.classList.toggle("profit-bar", state.activeTab === "profit");
+        breakdownBar.classList.toggle("compare-bar", state.activeTab === "compare");
 
         if (state.activeTab === "cost") {
           breakdownValues.innerHTML = `
@@ -2304,7 +2704,7 @@
             <span>Discount: <strong>${sanitizePct(state.customerDiscountPct)}%</strong></span>
             <span>Retail Price: <strong style="color:var(--primary); font-size:0.98rem;">${formatGBP(res.retailPrice)}</strong></span>
           `;
-        } else {
+        } else if (state.activeTab === "profit") {
           breakdownValues.innerHTML = `
             <span>Size: <strong>${height} mm × ${width} mm</strong></span>
             <span>Motor Type: <strong>${formatTypeLabel(state.selectedMotorType)}</strong></span>
@@ -2314,6 +2714,21 @@
             <span>Base Profit: <strong>${formatGBP(res.baseProfit)}</strong></span>
             <span>M&amp;C Profit: <strong>${formatGBP(res.mcProfit)}</strong></span>
             <span>Total Profit: <strong style="color:var(--green); font-size:0.98rem;">${formatGBP(res.totalProfit)}</strong> (${res.achievedMarginPct.toFixed(1)}% margin)</span>
+          `;
+        } else {
+          const oldText = res.oldRetail !== null ? formatGBP(res.oldRetail) : "—";
+          const diffGbpText = res.diffPrice !== null ? formatSignedGBP(res.diffPrice) : "—";
+          const diffPctText = res.diffPct !== null ? formatSignedPct(res.diffPct) : "—";
+          const diffColor = res.diffPrice > 0.004 ? "#b91c1c" : (res.diffPrice < -0.004 ? "#1d4ed8" : "var(--text)");
+
+          breakdownValues.innerHTML = `
+            <span>Size: <strong>${height} mm × ${width} mm</strong></span>
+            <span>Motor Type: <strong>${formatTypeLabel(state.selectedMotorType)}</strong></span>
+            <span>Old Retail: <strong>${oldText}</strong></span>
+            <span>New Retail: <strong style="color:var(--primary);">${formatGBP(res.retailPrice)}</strong></span>
+            <span>Sale Net (after ${sanitizePct(state.customerDiscountPct)}% disc): <strong>${formatGBP(res.totalNet)}</strong></span>
+            <span>Diff (£): <strong style="color:${diffColor}; font-size:0.98rem;">${diffGbpText}</strong></span>
+            <span>Diff (%): <strong style="color:${diffColor}; font-size:0.98rem;">${diffPctText}</strong></span>
           `;
         }
 
@@ -2332,7 +2747,8 @@
           costModeGroup.style.display = tab === "cost" ? "inline-flex" : "none";
           retailModeGroup.style.display = tab === "retail" ? "inline-flex" : "none";
           profitModeGroup.style.display = tab === "profit" ? "inline-flex" : "none";
-          retailInputsWrap.style.display = (tab === "retail" || tab === "profit") ? "grid" : "none";
+          compareModeGroup.style.display = tab === "compare" ? "inline-flex" : "none";
+          retailInputsWrap.style.display = (tab === "retail" || tab === "profit" || tab === "compare") ? "grid" : "none";
 
           renderTable();
           updateBreakdown();
@@ -2435,6 +2851,16 @@
         });
       });
 
+      compareModeGroup.querySelectorAll("button").forEach(btn => {
+        btn.addEventListener("click", () => {
+          compareModeGroup.querySelectorAll("button").forEach(b => b.classList.remove("active"));
+          btn.classList.add("active");
+          state.compareMode = btn.dataset.compareMode;
+          renderTable();
+          updateBreakdown();
+        });
+      });
+
       reloadGithubBtn.addEventListener("click", loadFromGithub);
 
       excelFileInput.addEventListener("change", (e) => {
@@ -2475,6 +2901,14 @@
               row.push(res.totalCost.toFixed(2));
             } else if (state.activeTab === "profit") {
               row.push(res.totalProfit.toFixed(2));
+            } else if (state.activeTab === "compare") {
+              if (res.oldRetail === null) {
+                row.push("");
+              } else if (state.compareMode === "pct") {
+                row.push(res.diffPct !== null ? res.diffPct.toFixed(2) : "");
+              } else {
+                row.push(res.diffPrice !== null ? res.diffPrice.toFixed(2) : "");
+              }
             } else if (state.retailMode === "net") {
               row.push(res.totalNet.toFixed(2));
             } else {
@@ -2493,10 +2927,12 @@
         let modeSuffix = "cost";
         if (state.activeTab === "profit") {
           modeSuffix = "profit";
+        } else if (state.activeTab === "compare") {
+          modeSuffix = state.compareMode === "pct" ? "pct_diff" : "price_diff";
         } else if (state.activeTab === "retail") {
           modeSuffix = state.retailMode === "net" ? "net" : "retail";
         }
-        a.download = `${codePrefix}${typeSuffix}_${modeSuffix}_prices.csv`;
+        a.download = `${codePrefix}${typeSuffix}_${modeSuffix}.csv`;
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
