@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Roller Shutter Cost Matrix, Retail, Profit &amp; Comparison</title>
-  <!-- SheetJS for reading Excel workbooks -->
+  <!-- SheetJS for reading Excel workbooks & CSVs -->
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <style>
     :root {
@@ -172,6 +172,12 @@
       background: var(--primary-soft);
       color: var(--primary);
       border: 1px solid #bfdbfe;
+    }
+
+    .badge.muted {
+      background: var(--surface-alt);
+      color: var(--text-muted);
+      border-color: var(--border-strong);
     }
 
     .badge.purple {
@@ -473,7 +479,7 @@
       transition: all 0.15s ease;
     }
 
-    .sales-toggle-pill:hover {
+    .sales-toggle-pill:hover:not(.disabled) {
       border-color: #f97316;
       background: #fff7ed;
     }
@@ -485,12 +491,21 @@
       box-shadow: 0 0 0 2px rgba(249, 115, 22, 0.18);
     }
 
+    .sales-toggle-pill.disabled {
+      opacity: 0.52;
+      cursor: not-allowed;
+    }
+
     .sales-toggle-pill input[type="checkbox"] {
       accent-color: #ea580c;
       cursor: pointer;
       width: 15px;
       height: 15px;
       margin: 0;
+    }
+
+    .sales-toggle-pill.disabled input[type="checkbox"] {
+      cursor: not-allowed;
     }
 
     /* Retail & Margin Inputs Grid */
@@ -626,6 +641,7 @@
 
     .segmented {
       display: inline-flex;
+      flex-wrap: wrap;
       border: 1px solid var(--border-strong);
       border-radius: 8px;
       overflow: hidden;
@@ -1145,9 +1161,9 @@
           <span id="liftingBadge" class="badge purple" style="display:none;"></span>
           <span id="motorBadge" class="badge accent" style="display:none;"></span>
           <span id="oldBadge" class="badge orange" style="display:none;"></span>
-          <span id="salesBadge" class="badge green">2026 Sales: 147 units</span>
+          <span id="salesBadge" class="badge muted">2026 Sales: Not loaded</span>
         </h1>
-        <p>Connected to <code>https://rob-hyrons.github.io/Cost-up/</code> — auto-loads Excel workbook or import manually.</p>
+        <p>Connected to <code>https://rob-hyrons.github.io/Cost-up/</code> — auto-loads Excel workbook &amp; sales CSV, or import manually.</p>
       </div>
 
       <div class="import-actions">
@@ -1186,7 +1202,7 @@
         </button>
         <button id="tabSalesBtn" class="tab-btn sales-tab" type="button" data-tab="sales">
           <span>Sales Size Matrix</span>
-          <span class="tab-sub">2026 Sizes &amp; Quantities</span>
+          <span class="tab-sub">2026 Sizes, Net &amp; Diff</span>
         </button>
 
         <div class="sidebar-divider"></div>
@@ -1200,7 +1216,7 @@
           <div>Lifting Tab:<strong id="liftingTabName">—</strong></div>
           <div>Motor Cost Tab:<strong id="motorTabName">—</strong></div>
           <div>Old Prices Tab:<strong id="oldTabName">—</strong></div>
-          <div>Sales Data:<strong>2026 Spread (95 orders)</strong></div>
+          <div>Sales Data:<strong id="salesFileName">Not loaded</strong></div>
         </div>
       </aside>
 
@@ -1221,19 +1237,19 @@
                     </select>
                   </label>
 
-                  <label class="inline-label">
+                  <label id="lookupHeightLabel" class="inline-label">
                     Height:
                     <select id="lookupHeight" disabled><option value="">—</option></select>
                   </label>
-                  <label class="inline-label">
+                  <label id="lookupWidthLabel" class="inline-label">
                     Width:
                     <select id="lookupWidth" disabled><option value="">—</option></select>
                   </label>
                 </div>
 
                 <!-- 2026 Sales Overlay Checkbox -->
-                <label id="salesOverlayPill" class="sales-toggle-pill" title="Overlay 2026 sales heatmap & quantities over Retail or Comparison grid">
-                  <input type="checkbox" id="salesOverlayCheckbox" />
+                <label id="salesOverlayPill" class="sales-toggle-pill disabled" title="Import a 2026 sales CSV/Excel file first" style="display:none;">
+                  <input type="checkbox" id="salesOverlayCheckbox" disabled />
                   <span>🔥 2026 Sales Heatmap Overlay</span>
                 </label>
               </div>
@@ -1263,16 +1279,18 @@
                   <button type="button" data-compare-mode="split">New vs Old Split</button>
                 </div>
 
-                <!-- Sales Tab View Mode: Quantity vs New Net Price vs Orders Log -->
+                <!-- Sales Tab View Mode -->
                 <div id="salesModeGroup" class="segmented" role="group" aria-label="Sales display mode" style="display:none;">
                   <button type="button" class="active" data-sales-mode="qty">Quantity</button>
                   <button type="button" data-sales-mode="net">New Net Price (£)</button>
-                  <button type="button" data-sales-mode="orders">Order Log (95 Orders)</button>
+                  <button type="button" data-sales-mode="old_net">Old Net Price (£)</button>
+                  <button type="button" data-sales-mode="diff">Old → New Diff</button>
+                  <button id="salesOrdersTabBtn" type="button" data-sales-mode="orders">Order Log</button>
                 </div>
 
                 <div class="file-btn-wrap" id="importSalesWrap" style="display:none;">
-                  <button class="btn small" type="button">Upload Sales Spread (.xlsx)</button>
-                  <input id="salesFileInput" type="file" accept=".xlsx,.xls,.csv" />
+                  <button class="btn small" type="button">Upload Sales Spread (.csv / .xlsx)</button>
+                  <input id="salesFileInput" type="file" accept=".csv,.xlsx,.xls" />
                 </div>
 
                 <button id="toggleRefBtn" class="btn small" type="button" style="display:none;">
@@ -1338,7 +1356,7 @@
                   <input id="discountInput" type="number" min="0" max="99.9" step="0.5" value="0" />
                   <span class="unit">%</span>
                 </div>
-                <span class="field-hint">Retail = Net Price ÷ (1 − Discount%)</span>
+                <span class="field-hint">Retail = Net ÷ (1 − Disc%) · Old Net = Old Retail × (1 − Disc%)</span>
               </div>
             </div>
 
@@ -1367,8 +1385,8 @@
             <div class="table-toolbar-title">
               <span id="tableHeading">Cost Matrix (£)</span>
               <span id="tableSubBadge" class="badge"></span>
-              
-              <!-- Comparison Heatmap Legend -->
+
+              <!-- Comparison / Differential Heatmap Legend -->
               <div id="heatmapLegend" class="heatmap-legend" style="display:none;">
                 <span>Lower Price</span>
                 <span class="heatmap-bar"></span>
@@ -1405,7 +1423,24 @@
               • <strong><code>95mm Base Cost</code></strong> — Column B = Height, Row 1 (from C1) = Widths, cells = base price (£).<br />
               • <strong><code>Motor_Lifting</code></strong> — Column A = Lifting type (<code>Standard</code>, <code>Hi speed</code>, <code>Hi-usage</code>), Column B = Height, Row 2 (from C2) = Widths, cells = motor reference.<br />
               • <strong><code>Motor_Cost</code></strong> — Row 1 headers identify <code>Standard</code>, <code>Hi speed</code>, <code>Hi-usage</code>, and <code>Control</code>.<br />
-              • <strong><code>Old Prices</code></strong> — Old retail prices by height and width for price comparison.
+              • <strong><code>Old Prices</code></strong> — Old retail prices by height and width for price comparison and Old Net calculations.
+            </div>
+          </div>
+
+          <!-- Empty State for Sales Size Matrix when CSV not yet imported -->
+          <div id="salesEmptyState" class="empty-state" style="display:none;">
+            <h2>No Sales Spread CSV Loaded</h2>
+            <p>Import your <code>2026_sales_spread.csv</code> (or <code>.xlsx</code>) file below or drag and drop it here.</p>
+            <div style="margin-bottom: 16px;">
+              <div class="file-btn-wrap">
+                <button class="btn primary" type="button">Import Sales CSV / Excel (.csv, .xlsx)</button>
+                <input id="salesEmptyFileInput" type="file" accept=".csv,.xlsx,.xls" />
+              </div>
+            </div>
+            <div class="hint-box" style="max-width:780px; margin:0 auto;">
+              <strong>Expected Sales Spread Columns:</strong><br />
+              <code>Height Band</code>, <code>Width Band</code>, <code>Margin</code>, <code>Order No</code>, <code>Order Date</code>, <code>Invoice No</code>, <code>Trading Name</code>, <code>Sell Price</code>, <code>Stock code</code>, <code>Quantity</code>, <code>Delivery Week No</code>, <code>BOM Cost</code>.<br />
+              Tip: If you upload <code>2026_sales_spread.csv</code> to your GitHub repository (<code>rob-hyrons/Cost-up</code>), it will load automatically alongside the workbook.
             </div>
           </div>
 
@@ -1421,248 +1456,12 @@
   <script>
     (function () {
       // ==========================================================
-      // EMBEDDED 2026 SALES SPREAD DATASET
-      // ==========================================================
-      const EMBEDDED_SALES_CSV = `Height Band,Width Band,Margin,Order No,Order Date,Invoice No,Trading Name,Sell Price,Stock code,Quantity,Delivery Week No,BOM Cost
-1900,2500,39.40%,ORD703672,12/12/2025,INV683395,Samson Industrial Doors Ltd,"£3,456.70",Y077FFG3 260X200,1,2,"£2,094.83"
-2000,1500,47.11%,ORD724128,24/8/2026,INV703189,Security Direct Products Ltd,"£1,716.03",Y077FFG3 200X200,1,38,£907.54
-2000,1600,75.83%,ORD705329,13/1/2026,INV687894,Security Direct Products Ltd,"£3,477.36",Y077FFG3 200X220,1,10,£840.59
-2000,3000,47.41%,ORD704191,19/12/2025,INV684658,Empire Industrial Doors,"£2,287.56",Y195RRG3 320X220,1,4,"£1,202.95"
-2000,4900,3.89%,ORD714204,24/4/2026,INV694133,A-Door Solutions (SW) Limited,"£2,205.69",Y195FFG3 500X200,1,21,"£2,119.84"
-2000,8000,45.82%,ORD718854,18/6/2026,INV699802,Samson Industrial Doors Ltd,"£6,926.75",Y195FFG3 800X200,1,31,"£3,752.72"
-2100,1800,75.91%,ORD705338,13/1/2026,INV685141,Security Direct Products Ltd,"£3,537.63",Y077FFG3 200X220,1,5,£852.25
-2100,1800,42.43%,ORD732279,26/11/2026,,Security Direct Products Ltd,"£3,677.56",Y077FFG3 200X220,1,3,"£2,117.13"
-2100,4300,65.03%,ORD728193,13/10/2026,INV707395,Armour Industrial Doors Ltd,"£3,601.95",Y195RRG1 440X220,1,46,"£1,259.43"
-2100,5100,39.20%,ORD713307,15/4/2026,INV692147,Empire Industrial Doors,"£3,546.63",Y077FFG3 520X220,1,17,"£2,156.30"
-2300,1900,24.05%,ORD731061,12/11/2026,INV709380,Rollershield Ltd,"£1,432.22",Y195FFG3 200X240,1,49,"£1,087.78"
-2300,2500,83.07%,ORD715940,14/5/2026,INV696230,White Rose Door Systems Ltd,"£4,863.61",Y195RRG3 260X240,1,24,£823.52
-2300,4900,56.45%,ORD707357,4/2/2026,INV687852,HRD Security Solutions Ltd,"£2,247.56",Y195FFG3 500X240,1,9,£978.80
-2400,2800,44.41%,ORD705691,19/1/2026,INV685944,County Shutters & Doors Ltd,"£2,832.37",Y195FFG1 300X260,1,6,"£1,574.50"
-2400,3100,36.90%,ORD709279,25/2/2026,INV689769,Sprint Door Systems Ltd,"£2,208.42",Y195FFG1 320X260,1,13,"£1,393.62"
-2500,2200,54.15%,ORD731509,18/11/2026,,South West Garage Doors Ltd,"£2,302.70",Y195IFG1 240X260,1,50,"£1,055.86"
-2500,2400,56.36%,ORD720771,13/7/2026,INV700225,Oxley Garage Doors Limited,"£1,900.80",Y195FFG3 260X260,1,32,£829.43
-2500,3000,88.39%,ORD722288,31/7/2026,INV701346,Ro-Dor Ltd,"£5,374.90",Y195FFG3 300X260,1,34,£623.81
-2500,3000,88.39%,ORD722288,31/7/2026,INV701346,Ro-Dor Ltd,"£5,374.90",Y195FFG3 300X260,1,34,£623.81
-2500,3000,-19.79%,ORD722288,31/7/2026,INV701346,Ro-Dor Ltd,"£5,374.90",Y195FFG3 300X260,1,34,"£6,438.65"
-2600,2500,72.16%,ORD713260,15/4/2026,INV693859,Empire Industrial Doors,"£3,300.36",Y195FFG3 260X280,1,20,£918.93
-2600,2900,27.13%,ORD722805,6/8/2026,INV702108,Cornwall Garage Door Ctr Ltd,"£2,003.37",Y195FFG3 300X280,1,36,"£1,459.80"
-2600,2900,52.97%,ORD727201,1/10/2026,INV706996,A-Door Solutions (SW) Limited,"£1,623.84",Y195FFG3 300X280,1,45,£763.67
-2700,2200,38.05%,ORD732955,4/12/2026,,County Shutters & Doors Ltd,"£1,427.52",Y195FFG3 240X280,1,1,£884.32
-2700,2900,44.02%,ORD716251,18/5/2026,INV695366,Security Direct Products Ltd,"£2,040.45",Y195FFG1 300X280,1,23,"£1,142.16"
-2700,3100,69.63%,ORD715529,11/5/2026,INV695045,Thoroughbred Ind Dr,"£7,351.86",Y195FFG3 320X280,3,22,"£2,232.45"
-2700,3100,44.90%,ORD732942,4/12/2026,,Promstahl Ltd,"£4,465.68",Y195FFG3 320X280,2,2,"£2,460.61"
-2700,3200,55.63%,ORD726937,29/9/2026,INV705487,Empire Industrial Doors,"£2,275.27",Y195FFG3 340X280,1,42,"£1,009.54"
-2700,3500,64.05%,ORD706083,21/1/2026,INV687294,Samson Industrial Doors Ltd,"£2,696.73",Y195FFG3 360X280,1,9,£969.57
-2700,4900,51.95%,ORD717068,28/5/2026,INV696488,Boardley & Brewer Ltd **,"£3,044.27",Y195FFG3 500X280,1,25,"£1,462.84"
-2700,5200,50.76%,ORD708109,12/2/2026,INV690871,Keldrigg Shutters and Grilles,"£2,283.53",Y195FFG3 520X280,1,14,"£1,124.30"
-2800,2300,53.13%,ORD714204,24/4/2026,INV694133,A-Door Solutions (SW) Limited,"£1,738.23",Y195FFG3 240X280,1,21,£814.73
-2800,2800,44.25%,ORD723206,12/8/2026,INV702816,Keldrigg Shutters and Grilles,"£1,772.52",Y195FFG3 300X300,1,36,£988.11
-2800,3500,45.67%,ORD709521,27/2/2026,INV689695,Frontrunner Door Systems,"£3,026.94",Y195FFG3 360X280,1,13,"£1,644.55"
-2900,2100,48.97%,ORD714206,24/4/2026,INV694399,S A A Secure Auto Access,"£4,819.68",Y195FFG3 220X300,2,21,"£2,459.34"
-2900,2400,52.25%,ORD704811,7/1/2026,INV685044,North East Door Systems Ltd,"£1,578.85",Y195FFG3 260X300,1,5,£753.84
-2900,2500,42.78%,ORD711594,24/3/2026,INV694829,Dorwingear Ltd,"£8,770.64",Y195FFG3 260X300,4,19,"£5,018.69"
-2900,2500,54.11%,ORD718207,10/6/2026,INV696931,North East Door Systems Ltd,"£2,307.10",Y195FFG3 260X300,1,26,"£1,058.78"
-2900,2500,54.11%,ORD718207,10/6/2026,INV696931,North East Door Systems Ltd,"£2,307.10",Y195FFG3 260X300,1,26,"£1,058.78"
-2900,2500,61.45%,ORD720771,13/7/2026,INV700225,Oxley Garage Doors Limited,"£2,529.18",Y195RRG3 260X300,1,32,£974.97
-2900,2900,46.00%,ORD714165,23/4/2026,INV693782,Aardee Security Shutters Ltd,"£2,373.20",Y077IFG3 300X300,1,20,"£1,281.63"
-2900,3000,56.18%,ORD704830,7/1/2026,INV685443,Keldrigg Shutters and Grilles,"£1,755.12",Y195FFG3 320X300,1,4,£769.06
-2900,3000,68.64%,ORD712335,1/4/2026,INV692165,HAG Ltd,"£2,956.04",Y195FFG3 320X300,1,17,£926.96
-2900,3600,40.57%,ORD711595,24/3/2026,INV694830,Dorwingear Ltd,"£2,648.41",Y195FFG3 380X300,1,20,"£1,574.03"
-3000,2100,50.40%,ORD719988,2/7/2026,INV699272,Empire Industrial Doors,"£2,871.96",Y195FFG3 220X300,1,30,"£1,424.55"
-3000,2300,52.64%,ORD724071,24/8/2026,INV703029,Frontrunner Door Systems,"£2,237.22",Y195FFG3 240X300,1,38,"£1,059.60"
-3000,2400,42.82%,ORD730373,5/11/2026,INV708633,Security Direct Products Ltd,"£1,371.46",Y195FFG3 260X300,1,48,£784.21
-3000,3000,38.57%,ORD708890,20/2/2026,INV688296,Ro-Dor Ltd,"£2,159.42",Y077FFG3 320X320,1,10,"£1,326.48"
-3000,3000,43.34%,ORD710742,12/3/2026,INV690988,A S Doors Ltd,"£2,331.50",Y077FFG3 300X300,1,15,"£1,321.07"
-3000,3000,62.66%,ORD721094,16/7/2026,INV700238,PMID Ltd,"£2,104.59",Y195FFG3 300X300,1,32,£785.85
-3000,3000,43.88%,ORD723417,14/8/2026,INV702736,Empire Industrial Doors,"£2,318.70",Y077FFG3 320X300,1,37,"£1,301.23"
-3000,3000,61.63%,ORD729549,27/10/2026,INV708090,Sterling Industrial Doors,"£2,338.46",Y195IFG3 320X320,1,47,£897.37
-3000,3100,44.01%,ORD721094,16/7/2026,INV700238,PMID Ltd,"£2,203.39",Y195FFG3 320X300,1,32,"£1,233.63"
-3000,3100,63.29%,ORD724415,27/8/2026,,Absolute Shutters UK Ltd,"£2,258.15",Y195FFG3 320X300,1,1,£828.92
-3000,3400,68.75%,ORD720501,8/7/2026,INV700975,Keldrigg Shutters and Grilles,"£2,766.45",Y195IFG3 360X320,1,34,£864.46
-3000,3600,67.32%,ORD722245,30/7/2026,INV701211,Security Direct Products Ltd,"£2,803.89",Y195FFG3 360X300,1,34,£916.25
-3000,3900,60.33%,ORD705015,9/1/2026,INV687853,Samson Industrial Doors Ltd,"£3,270.88",Y195FFG1 400X300,1,9,"£1,297.40"
-3000,3900,61.72%,ORD705015,9/1/2026,INV687853,Samson Industrial Doors Ltd,"£3,272.29",Y195FFG1 400X300,1,9,"£1,252.66"
-3000,3900,60.58%,ORD706600,28/1/2026,INV687015,BGS Intelligent Door,"£2,208.58",Y195IFG3 400X320,1,8,£870.66
-3000,4000,46.39%,ORD723569,17/8/2026,INV702979,DST Shutters,"£2,874.66",Y077FFG1 400X300,1,38,"£1,541.12"
-3000,4100,45.78%,ORD722329,31/7/2026,INV701277,Empire Industrial Doors,"£3,150.58",Y195RFG3 420X320,1,34,"£1,708.37"
-3000,4300,69.10%,ORD722329,31/7/2026,INV701277,Empire Industrial Doors,"£3,083.33",Y195IFG3 440X320,1,34,£952.88
-3000,4500,60.52%,ORD711553,23/3/2026,INV691497,Aardee Security Shutters Ltd,"£3,300.10",Y195FFG3 460X320,1,16,"£1,302.88"
-3000,5100,54.24%,ORD731681,19/11/2026,,Eastern & Western Motor Group,"£4,724.72",Y077FFG3 520X300,1,50,"£2,162.09"
-3000,8000,68.84%,ORD731818,23/11/2026,,Eastern & Western Motor Group,"£9,597.19",Y195FFG3 800X200,1,51,"£2,990.79"
-3100,2500,46.46%,ORD729326,26/10/2026,INV708246,Empire Industrial Doors,"£2,094.59",Y195FFG3 260X320,1,47,"£1,121.34"
-3100,2900,64.58%,ORD705951,20/1/2026,INV686491,Entry Group UK Ltd,"£2,196.16",Y195FFG3 300X320,1,7,£777.89
-3100,3000,16.72%,ORD705951,20/1/2026,INV686491,Entry Group UK Ltd,"£2,237.30",Y195FFG3 320X320,1,7,"£1,863.27"
-3100,3000,65.21%,ORD705951,20/1/2026,INV686491,Entry Group UK Ltd,"£2,238.42",Y195FFG3 320X320,1,7,£778.72
-3100,3100,61.26%,ORD718712,17/6/2026,INV698073,Samson Industrial Doors Ltd,"£2,301.61",Y195FFG3 320X320,1,28,£891.54
-3100,3300,58.64%,ORD704830,7/1/2026,INV685443,Keldrigg Shutters and Grilles,"£1,893.39",Y195FFG3 340X320,1,4,£783.02
-3100,3500,42.39%,ORD724292,25/8/2026,INV705863,Keldrigg Shutters and Grilles,"£2,527.81",Y195FFG3 360X320,1,40,"£1,456.27"
-3100,3600,41.12%,ORD705468,14/1/2026,INV686498,A-Door Solutions (SW) Limited,"£2,449.39",Y195FFG1 380X320,1,7,"£1,442.22"
-3100,3800,87.57%,ORD703312,9/12/2025,INV684523,Eastern & Western Motor Group,"£5,479.34",Y195FFG3 400X320,1,4,£681.09
-3100,3800,53.22%,ORD715427,8/5/2026,INV695227,Sprint Door Systems Ltd,"£3,850.73",Y195FFG3 380X320,1,23,"£1,801.46"
-3200,3100,49.96%,ORD716314,19/5/2026,INV695275,Absolute Shutters UK Ltd,"£2,765.28",Y195FFG3 320X340,1,23,"£1,383.86"
-3200,3300,65.18%,ORD703910,16/12/2025,INV684582,Lincolnshire Roller Shutters,"£2,815.98",Y195FFG3 340X340,1,4,£980.64
-3200,3400,42.61%,ORD719082,22/6/2026,INV697759,Ro-Dor Ltd,"£2,275.00",Y077FFG3 360X340,1,27,"£1,305.72"
-3300,2700,43.87%,ORD706654,28/1/2026,INV687061,South West Garage Doors Ltd,"£2,616.20",Y077FFG3 280X340,1,8,"£1,468.44"
-3300,2800,45.09%,ORD706654,28/1/2026,INV687061,South West Garage Doors Ltd,"£2,678.58",Y077FFG3 300X340,1,8,"£1,470.71"
-3300,2800,45.09%,ORD706654,28/1/2026,INV687061,South West Garage Doors Ltd,"£2,678.58",Y077FFG3 300X340,1,8,"£1,470.71"
-3300,2800,45.09%,ORD706654,28/1/2026,INV687061,South West Garage Doors Ltd,"£2,678.58",Y077FFG3 300X340,1,8,"£1,470.71"
-3300,2900,45.13%,ORD706654,28/1/2026,INV687061,South West Garage Doors Ltd,"£2,680.78",Y077FFG3 300X340,1,8,"£1,470.99"
-3300,3000,49.71%,ORD714452,28/4/2026,INV694272,South Shore Garage Doors Ltd,"£2,240.87",Y195FFL1 300X340,1,21,"£1,126.84"
-3300,3000,57.48%,ORD721078,16/7/2026,INV700751,Wycliff Services Ltd,"£2,115.40",Y195FFG1 300X340,1,33,£899.41
-3300,3000,53.20%,ORD725447,9/9/2026,INV704030,Westcoast Doors Ltd,"£2,686.40",Y195FFG3 320X340,1,39,"£1,257.18"
-3300,3300,44.26%,ORD713008,13/4/2026,INV693242,Entry Group UK Ltd,"£2,584.77",Y195FFG1 340X340,1,19,"£1,440.80"
-3300,3300,56.95%,ORD730812,10/11/2026,INV708665,Samson Industrial Doors Ltd,"£2,101.40",Y195FRG3 340X340,1,48,£904.58
-3300,3900,45.82%,ORD727480,5/10/2026,INV706085,Oxley Garage Doors Limited,"£2,779.41",Y077FFG3 400X340,1,43,"£1,505.82"
-3300,4000,49.32%,ORD728161,12/10/2026,,Keldrigg Shutters and Grilles,"£2,359.96",Y195FFG3 420X340,1,44,"£1,196.04"
-3300,4400,58.21%,ORD725494,9/9/2026,INV704393,Eastern & Western Motor Group,"£7,347.94",Y077FFG3 460X340,2,40,"£3,071.03"
-3300,5300,83.49%,ORD711147,18/3/2026,INV690882,South Shore Garage Doors Ltd,"£10,571.85",Y195FFE3 540X340,3,15,"£1,744.95"
-3400,3300,65.96%,ORD714761,30/4/2026,INV694236,North East Door Systems Ltd,"£2,427.67",Y195FFG3 340X360,1,21,£826.44
-3400,3300,86.39%,ORD728672,16/10/2026,INV707482,RODO Group Ltd **,"£7,098.19",Y195FFG3 340X340,1,46,£966.02
-3400,3400,34.84%,ORD727183,30/9/2026,INV705855,Rollershield Ltd,"£2,310.45",Y195FFG1 360X360,1,43,"£1,505.54"
-3400,3400,85.48%,ORD728672,16/10/2026,INV707482,RODO Group Ltd **,"£6,720.66",Y195FFG3 340X340,1,46,£975.51
-3400,3400,86.28%,ORD728672,16/10/2026,INV707482,RODO Group Ltd **,"£7,167.77",Y195FFG3 360X340,1,46,£983.18
-3400,3400,86.22%,ORD728672,16/10/2026,INV707482,RODO Group Ltd **,"£7,167.77",Y195FFG3 360X340,1,46,£988.07
-3400,3400,86.22%,ORD728672,16/10/2026,INV707482,RODO Group Ltd **,"£7,169.04",Y195FFG3 360X340,1,46,£988.25
-3400,3400,36.57%,ORD731537,18/11/2026,,Cornwall Garage Door Ctr Ltd,"£2,465.56",Y195FFG3 360X340,1,2,"£1,563.92"
-3400,3400,44.35%,ORD731995,24/11/2026,,Delta Door Systems Ltd,"£3,382.24",Y195FFG1 360X340,1,2,"£1,882.38"
-3400,3400,60.38%,ORD731995,24/11/2026,,Delta Door Systems Ltd,"£3,382.24",Y195FFG1 360X340,1,2,"£1,340.02"
-3400,3600,63.74%,ORD705063,9/1/2026,INV685541,MJC Doors Ltd T/a,"£5,128.69",Y195RRG1 380X360,1,6,"£1,859.68"
-3400,3900,50.63%,ORD724501,27/8/2026,INV703471,Entry Group UK Ltd,"£3,608.76",Y195IFG3 400X360,1,38,"£1,781.74"
-3400,4800,52.07%,ORD731737,20/11/2026,,South West Garage Doors Ltd,"£2,873.56",Y195FFG3 480X340,1,50,"£1,377.38"
-3400,5400,85.90%,ORD702503,1/12/2025,INV683333,Air Cargo Services Ltd,"£6,118.05",Y195FFG3 540X360,1,2,£862.34
-3400,5400,86.22%,ORD706748,29/1/2026,INV687197,Air Cargo Services Ltd,"£6,218.93",Y195FFG3 540X360,1,8,£857.26
-3400,6500,66.46%,ORD705015,9/1/2026,INV687853,Samson Industrial Doors Ltd,"£5,052.29",Y195FFG1 660X340,1,9,"£1,694.58"
-3500,2900,61.13%,ORD722384,3/8/2026,INV701115,Absolute Shutters UK Ltd,"£2,811.89",Y195RRG3 300X360,1,34,"£1,093.09"
-3500,3100,50.66%,ORD719893,1/7/2026,INV700188,South West Garage Doors Ltd,"£3,046.22",Y077FFG1 320X360,1,32,"£1,503.15"
-3500,3100,63.06%,ORD730545,9/11/2026,INV709109,Garage Style Ltd,"£2,799.49",Y195FFG1 320X360,1,49,"£1,034.12"
-3500,3400,54.22%,ORD726235,21/9/2026,INV704765,Active Security UK Ltd,"£2,461.20",Y195FFG3 360X360,1,41,"£1,126.79"
-3500,3500,61.89%,ORD711744,25/3/2026,INV692059,White Rose Door Systems Ltd,"£2,543.57",Y195FFG3 360X360,1,17,£969.26
-3500,4000,63.64%,ORD712950,13/4/2026,INV692070,Roller Shutters Steel Doors,"£2,607.49",Y195FRG3 420X360,1,17,£948.11
-3500,4100,60.31%,ORD712950,13/4/2026,INV692070,Roller Shutters Steel Doors,"£2,264.15",Y195FFG3 420X360,1,17,£898.75
-3500,4200,57.55%,ORD732404,30/11/2026,,Keldrigg Shutters and Grilles,"£2,280.29",Y195FFG3 440X360,1,51,£968.09
-3500,5200,74.00%,ORD728075,12/10/2026,INV706565,Air Cargo Services Ltd,£940.00,Y195FFG3 540X360,1,44,£244.37
-3500,5200,-631.72%,ORD732680,2/12/2026,,Air Cargo Services Ltd,£428.50,Y195FFG3 540X360,1,1,"£3,135.44"
-3500,6000,77.31%,ORD731682,19/11/2026,,Eastern & Western Motor Group,"£5,776.19",Y195FFG3 620X360,1,51,"£1,310.74"
-3600,2900,51.69%,ORD731914,23/11/2026,,Roller Shutters Steel Doors,"£2,426.24",Y195FFG3 300X380,1,50,"£1,172.07"
-3600,3000,51.45%,ORD731679,19/11/2026,,Behind Closed Doors Ltd,"£2,474.33",Y195FFG3 300X380,1,50,"£1,201.20"
-3600,3400,42.04%,ORD729955,2/11/2026,INV708016,Premier Cell Fit T/A,"£2,795.41",Y195FFG1 360X380,1,47,"£1,620.16"
-3600,3500,62.00%,ORD719690,29/6/2026,INV698867,Samson Industrial Doors Ltd,"£2,604.74",Y195FFG3 360X360,1,29,£989.84
-3600,3500,44.00%,ORD719690,29/6/2026,INV698867,Samson Industrial Doors Ltd,"£5,203.98",Y195FFG3 360X360,2,29,"£2,914.46"
-3600,3900,74.33%,ORD710819,13/3/2026,INV691722,Keldrigg Shutters and Grilles,"£3,403.72",Y195IFG3 400X360,1,16,£873.73
-3600,4000,73.25%,ORD710819,13/3/2026,INV691722,Keldrigg Shutters and Grilles,"£7,049.32",Y195IFG3 420X360,2,16,"£1,885.94"
-3600,4800,77.93%,ORD713474,16/4/2026,INV693622,Swale Shutter & Door Services,"£3,082.10",Y195FFG1 500X380,1,20,£680.14
-3600,5500,70.10%,ORD714204,24/4/2026,INV694133,A-Door Solutions (SW) Limited,"£3,692.79",Y195IFG3 560X380,1,21,"£1,104.23"
-3600,6200,91.90%,ORD720573,9/7/2026,INV699592,Swale Shutter & Door Services,"£9,227.95",Y195FFG3 640X380,1,31,£747.20
-3700,2400,51.12%,ORD728558,15/10/2026,INV706994,S A A Secure Auto Access,"£2,567.85",Y195FFG1 260X380,1,45,"£1,255.05"
-3700,3000,56.66%,ORD708107,12/2/2026,INV690390,Keldrigg Shutters and Grilles,"£2,379.04",Y195FFG3 300X380,1,12,"£1,031.09"
-3700,3200,73.74%,ORD715241,7/5/2026,INV694663,Garage Style Ltd,"£4,073.98",Y295FFG3 340X380,1,22,"£1,069.92"
-3700,3900,54.30%,ORD704327,22/12/2025,INV685037,Tayside Garage Doors Ltd,"£3,862.42",Y077FFG1 400X380,1,5,"£1,765.16"
-3800,4300,53.05%,ORD719446,25/6/2026,INV698346,Security Direct Products Ltd,"£2,839.66",Y195FFG3 440X400,1,28,"£1,333.16"
-3900,3300,41.23%,ORD724288,25/8/2026,INV703260,Doorfix Ring-Gard Ltd,"£2,377.90",Y077FFG3 340X400,1,38,"£1,397.58"
-3900,3400,68.96%,ORD722000,28/7/2026,INV700845,CRB Door Systems Ltd,"£3,432.93",Y195FFG1 360X400,1,33,"£1,065.66"
-3900,3600,49.58%,ORD710014,5/3/2026,INV690392,Keldrigg Shutters and Grilles,"£2,891.75",Y195FFG3 380X400,1,13,"£1,458.14"
-3900,3600,69.02%,ORD710014,5/3/2026,INV690392,Keldrigg Shutters and Grilles,"£2,894.08",Y195FFG3 380X400,1,13,£896.72
-3900,4000,21.73%,ORD711278,19/3/2026,INV691382,GDUK Door Solutions Ltd,"£3,786.05",Y195IFG3 420X400,1,16,"£2,963.25"
-3900,4000,63.84%,ORD732783,2/12/2026,,County Shutters & Doors Ltd,"£2,732.70",Y195FFG3 420X400,1,2,£988.24
-3900,4000,18.27%,ORD732783,2/12/2026,,County Shutters & Doors Ltd,"£2,813.84",Y195FFG3 420X400,1,2,"£2,299.72"
-4000,3000,68.19%,ORD709762,3/3/2026,INV690855,North East Door Systems Ltd,"£2,738.53",Y195FFG3 300X400,1,15,£871.02
-4000,3100,55.49%,ORD719253,23/6/2026,INV700190,South West Garage Doors Ltd,"£3,117.66",Y077RRG3 320X400,1,32,"£1,387.52"
-4000,3500,49.02%,ORD719075,22/6/2026,INV698411,The Garage Door & Gate Auto Co,"£3,043.54",Y077FFJ1 360X420,1,28,"£1,551.61"
-4000,3700,53.72%,ORD713867,21/4/2026,INV693798,Shire Windows & Doors Ltd **,"£3,029.63",Y195FRG3 380X400,1,20,"£1,402.14"
-4000,3700,68.64%,ORD717480,2/6/2026,INV698813,South West Garage Doors Ltd,"£8,166.96",Y195FFG3 380X420,3,29,"£2,560.82"
-4000,3900,36.89%,ORD714624,29/4/2026,INV693661,Active Security UK Ltd,"£3,385.24",Y195FFG3 400X400,1,20,"£2,136.28"
-4000,3900,73.08%,ORD714624,29/4/2026,INV693661,Active Security UK Ltd,"£3,386.70",Y195FFG3 400X400,1,20,£911.81
-4000,4000,49.79%,ORD715740,12/5/2026,INV694908,Air Cargo Services Ltd,"£2,317.00",Y195FFG3 400X400,1,22,"£1,163.48"
-4000,4000,63.95%,ORD718725,17/6/2026,INV698682,Fife Shutter Ltd,"£9,978.66",Y195FFG3 420X420,3,29,"£3,597.47"
-4000,4000,50.84%,ORD720469,8/7/2026,INV700914,Keldrigg Shutters and Grilles,"£2,521.99",Y195FFG3 400X420,1,30,"£1,239.73"
-4000,4000,90.67%,ORD721730,24/7/2026,INV701322,Eastern & Western Motor Group,"£6,109.77",Y195FFG3 400X400,1,34,£570.05
-4000,4000,40.43%,ORD732955,4/12/2026,,County Shutters & Doors Ltd,"£4,602.84",Y195FFG3 420X400,1,1,"£2,741.98"
-4000,4500,65.16%,ORD703840,15/12/2025,INV683777,Keldrigg Shutters and Grilles,"£2,975.26",Y195FFG1 460X400,1,3,"£1,036.50"
-4000,4900,57.39%,ORD702646,2/12/2025,INV682930,APT Security Shutters Ltd,"£3,199.34",Y195FFG1 500X420,1,51,"£1,363.08"
-4100,3900,67.49%,ORD718683,17/6/2026,INV697532,Keldrigg Shutters and Grilles,"£3,180.64",Y195FFG3 400X420,1,27,"£1,033.95"
-4100,3900,48.34%,ORD720896,14/7/2026,INV699295,Capital Garage Doors (LT Only),"£2,367.05",Y195FFG3 400X420,1,30,"£1,222.93"
-4100,4000,54.83%,ORD707483,5/2/2026,INV695084,Keldrigg Shutters and Grilles,"£2,710.10",Y195FFG3 420X420,1,9,"£1,224.18"
-4100,4000,53.73%,ORD731888,23/11/2026,,South Coast Property Services,"£4,441.23",Y195FFG1 420X420,1,51,"£2,054.89"
-4100,4100,80.67%,ORD730011,2/11/2026,INV708550,Garage Style Ltd,"£4,701.43",Y295FFG3 420X420,1,48,£908.73
-4200,3000,72.76%,ORD709762,3/3/2026,INV690855,North East Door Systems Ltd,"£3,319.51",Y195FFG3 320X440,1,15,£904.34
-4200,3000,72.81%,ORD709762,3/3/2026,INV690855,North East Door Systems Ltd,"£3,325.65",Y195FFG3 320X440,1,15,£904.35
-4200,3500,50.73%,ORD711301,19/3/2026,INV691019,Empire Industrial Doors,"£2,960.67",Y195FFG3 360X420,1,15,"£1,458.87"
-4200,3500,46.96%,ORD721450,21/7/2026,INV700129,Rollershield Ltd,"£2,063.40",Y195FFG3 360X440,1,32,"£1,094.35"
-4200,3500,62.47%,ORD731683,19/11/2026,,Eastern & Western Motor Group,"£10,179.86",Y077FFG3 360X440,2,51,"£3,820.71"
-4200,3700,62.23%,ORD721883,27/7/2026,INV700622,Absolute Shutters UK Ltd,"£3,621.21",Y195FFG3 380X440,1,33,"£1,367.75"
-4200,4000,70.70%,ORD709762,3/3/2026,INV690855,North East Door Systems Ltd,"£3,591.51",Y195FFG3 400X420,1,15,"£1,052.47"
-4200,5400,35.75%,ORD732404,30/11/2026,,Keldrigg Shutters and Grilles,"£3,319.55",Y195FFG3 560X420,1,51,"£2,132.78"
-4200,6000,62.84%,ORD729792,29/10/2026,INV708491,Security Direct Products Ltd,"£3,851.09",Y195FFG3 600X440,1,47,"£1,431.15"
-4300,3500,81.54%,ORD709509,27/2/2026,INV689841,Security Direct Products Ltd,"£5,074.95",Y195FFG3 360X440,1,13,£937.00
-4300,3700,52.25%,ORD727135,30/9/2026,INV705750,Doorfix Ring-Gard Ltd,"£3,125.73",Y195FFG3 380X440,1,43,"£1,492.56"
-4300,4100,65.08%,ORD702891,3/12/2025,INV687731,South West Garage Doors Ltd,"£3,765.18",Y195FFG3 420X440,1,8,"£1,314.94"
-4300,4200,53.61%,ORD721484,22/7/2026,INV700916,Keldrigg Shutters and Grilles,"£2,786.75",Y195FFG3 440X440,1,33,"£1,292.79"
-4300,4300,55.05%,ORD713181,14/4/2026,INV693267,Security Direct Products Ltd,"£3,463.62",Y195FFG3 440X440,1,19,"£1,556.92"
-4300,4600,89.41%,ORD720785,13/7/2026,INV700817,Air Cargo Services Ltd,"£7,689.41",Y195FFG3 460X440,1,33,£814.06
-4300,6700,89.75%,ORD720785,13/7/2026,INV700817,Air Cargo Services Ltd,"£10,581.81",Y195FFG3 680X440,1,33,"£1,084.34"
-4400,3000,70.65%,ORD709762,3/3/2026,INV690855,North East Door Systems Ltd,"£3,273.44",Y195FFG3 300X440,1,15,£960.66
-4400,3300,65.42%,ORD716172,18/5/2026,INV697137,Keldrigg Shutters and Grilles,"£2,631.53",Y195FFG3 340X460,1,23,£909.91
-4400,3300,73.41%,ORD729532,27/10/2026,INV707997,Progressive Systems (UK) Ltd,"£4,164.88",Y195FFG1 340X460,1,47,"£1,107.58"
-4400,3900,52.68%,ORD714653,29/4/2026,INV693914,Keldrigg Shutters and Grilles,"£2,733.15",Y195FFG3 400X460,1,20,"£1,293.23"
-4400,4600,44.62%,ORD718105,10/6/2026,INV698038,A-Door Solutions (SW) Limited,"£3,181.00",Y195FFG1 480X440,1,28,"£1,761.70"
-4400,5000,61.78%,ORD704225,19/12/2025,INV684551,Delta Door Systems Ltd,"£4,483.79",Y195FFG3 500X440,1,4,"£1,713.79"
-4400,5300,87.78%,ORD703297,9/12/2025,INV683334,Air Cargo Services Ltd,"£7,856.71",Y195FFG3 540X460,1,2,£960.32
-4400,5300,86.98%,ORD704959,8/1/2026,INV685883,Shuretech Ltd,"£6,991.13",Y195IFG3 540X440,1,6,£910.33
-4400,5300,68.49%,ORD716172,18/5/2026,INV697137,Keldrigg Shutters and Grilles,"£3,547.46",Y195FFG3 540X460,1,23,"£1,117.78"
-4400,5600,61.32%,ORD711427,20/3/2026,INV691085,Acorn Garage Doors Group Ltd,"£11,917.88",Y195FFG3 580X460,1,15,"£4,609.35"
-4400,6400,63.52%,ORD719484,25/6/2026,INV700317,Security Direct Products Ltd,"£4,190.39",Y195FFG3 660X460,1,32,"£1,528.83"
-4500,2700,48.70%,ORD708556,18/2/2026,INV690054,Fife Shutter Ltd,"£2,983.08",Y077FFG3 280X460,1,13,"£1,530.23"
-4500,3500,40.47%,ORD723120,11/8/2026,INV702088,Swale Shutter & Door Services,"£2,822.40",Y077FFG3 360X460,1,36,"£1,680.04"
-4500,3800,65.56%,ORD726639,24/9/2026,INV705153,Rollershield Ltd,"£6,062.40",Y195FFG3 400X460,2,42,"£2,087.62"
-4500,3800,65.56%,ORD726639,24/9/2026,INV705153,Rollershield Ltd,"£6,062.40",Y195FFG3 400X460,2,42,"£2,087.62"
-4500,4000,48.60%,ORD711306,19/3/2026,INV691023,Frontrunner Door Systems,"£4,524.24",Y195FFG3 400X460,1,15,"£2,325.47"
-4500,5100,66.34%,ORD710045,5/3/2026,INV689958,Absolute Shutters UK Ltd,"£4,543.12",Y195IFG3 520X460,1,13,"£1,529.28"
-4600,3500,69.07%,ORD711316,19/3/2026,INV691465,Empire Industrial Doors,"£6,929.92",Y195FFG3 360X460,2,16,"£2,143.38"
-4600,3500,39.35%,ORD711316,19/3/2026,INV691465,Empire Industrial Doors,"£6,929.92",Y195FFG3 360X460,2,16,"£4,203.10"
-4600,4000,86.57%,ORD702856,3/12/2025,INV683464,Air Cargo Services Ltd,"£26,284.64",Y195FFG3 420X460,4,2,"£3,530.46"
-4600,4000,86.50%,ORD719412,25/6/2026,INV698797,Air Cargo Services Ltd,"£20,842.11",Y195FFG3 420X460,3,29,"£2,814.27"
-4600,5200,87.43%,ORD719412,25/6/2026,INV698797,Air Cargo Services Ltd,"£8,304.32",Y195FFG3 540X460,1,29,"£1,043.63"
-4600,5400,44.85%,ORD732714,2/12/2026,,Rollershield Ltd,"£3,268.65",Y195FFG3 560X460,1,2,"£1,802.56"
-4700,3900,50.26%,ORD705749,19/1/2026,INV685808,Cornwall Garage Door Ctr Ltd,"£3,346.20",Y195FFG3 400X480,1,6,"£1,664.31"
-4700,4400,63.18%,ORD730812,10/11/2026,INV708665,Samson Industrial Doors Ltd,"£3,159.10",Y195FFG3 460X480,1,48,"£1,163.07"
-4700,5000,60.30%,ORD716887,27/5/2026,INV696104,Empire Industrial Doors,"£4,366.34",Y195FFG3 500X480,1,24,"£1,733.57"
-4700,5000,73.43%,ORD719493,25/6/2026,INV698047,Garage Style Ltd,"£13,430.64",Y195FFG3 500X480,3,28,"£3,568.06"
-4700,7000,70.24%,ORD727384,2/10/2026,INV705986,Dust and Fume Ltd **,"£11,041.82",Y195FFG3 700X480,2,43,"£3,286.44"
-4800,3200,41.68%,ORD713260,15/4/2026,INV693859,Empire Industrial Doors,"£8,805.58",Y195FFG3 320X480,2,20,"£5,135.82"
-4800,4200,88.77%,ORD720785,13/7/2026,INV700817,Air Cargo Services Ltd,"£7,796.51",Y195FFG3 420X480,1,33,£875.57
-4800,4200,88.77%,ORD720785,13/7/2026,INV700817,Air Cargo Services Ltd,"£7,796.51",Y195FFG3 420X480,1,33,£875.57
-4800,4400,54.12%,ORD720599,9/7/2026,INV699209,Doorfix Ring-Gard Ltd,"£4,041.15",Y195FFG3 440X500,1,30,"£1,853.99"
-4800,5000,45.82%,ORD731980,24/11/2026,,Prestige Doors (Southern) Ltd,"£4,729.44",Y195FFG3 520X500,1,2,"£2,562.19"
-4800,6100,66.44%,ORD726639,24/9/2026,INV705153,Rollershield Ltd,"£4,298.73",Y195FFG3 620X480,1,42,"£1,442.47"
-4900,4100,75.63%,ORD709220,25/2/2026,INV689276,Swale Shutter & Door Services,"£4,393.76",Y195FFG3 420X500,1,12,"£1,070.62"
-4900,4800,64.76%,ORD728094,12/10/2026,INV706412,North East Door Systems Ltd,"£3,353.00",Y195FFG3 480X500,1,44,"£1,181.43"
-5000,3000,73.42%,ORD709762,3/3/2026,INV690855,North East Door Systems Ltd,"£3,754.90",Y195FFG3 320X500,1,15,£997.95
-5000,3000,73.44%,ORD709762,3/3/2026,INV690855,North East Door Systems Ltd,"£3,757.84",Y195FFG3 320X500,1,15,£997.97
-5000,3600,40.83%,ORD720501,8/7/2026,INV700975,Keldrigg Shutters and Grilles,"£3,739.29",Y195FFG3 380X500,1,34,"£2,212.36"
-5000,3600,63.15%,ORD724268,25/8/2026,INV703692,Protek Secure Systems Ltd,"£3,068.03",Y195FFG3 380X500,1,39,"£1,130.65"
-5000,4000,49.72%,ORD729527,27/10/2026,INV707898,A-Door Solutions (SW) Limited,"£3,008.32",Y195FFG3 400X520,1,47,"£1,512.55"
-5000,4800,89.06%,ORD705147,12/1/2026,INV687196,Air Cargo Services Ltd,"£8,328.37",Y195FFG3 480X500,1,8,£911.35
-5000,4900,74.78%,ORD725735,14/9/2026,INV703890,Absolute Shutters UK Ltd,"£4,822.91",Y195FFG3 500X520,1,39,"£1,216.17"
-5000,5500,66.60%,ORD731724,20/11/2026,,Rollershield Ltd,"£4,730.65",Y195FFG3 560X500,1,51,"£1,579.88"
-5100,3200,60.89%,ORD725800,14/9/2026,INV704634,Blount Shutters Ltd,"£3,311.36",Y195FFG3 320X520,1,41,"£1,294.92"
-5100,3200,60.89%,ORD725800,14/9/2026,INV704634,Blount Shutters Ltd,"£3,311.36",Y195FFG3 320X520,1,41,"£1,294.92"
-5100,4900,65.65%,ORD728832,20/10/2026,INV707390,Keldrigg Shutters and Grilles,"£3,562.38",Y195FFG3 500X520,1,46,"£1,223.72"
-5400,4900,56.32%,ORD730303,5/11/2026,INV709023,Keldrigg Shutters and Grilles,"£4,508.70",Y195FFG3 500X560,1,47,"£1,969.55"
-5500,3900,49.56%,ORD724396,26/8/2026,INV703290,Keldrigg Shutters and Grilles,"£3,284.11",Y195FFG3 400X560,1,38,"£1,656.37"
-5800,5500,69.89%,ORD712622,8/4/2026,INV692717,Keldrigg Shutters and Grilles,"£4,797.04",Y195FFG3 560X600,1,17,"£1,444.62"
-6000,4100,94.99%,ORD721504,22/7/2026,INV704469,Entry Group UK Ltd,"£15,748.52",Y195FFG3 420X620,1,40,£789.51
-6000,5100,34.66%,ORD707242,4/2/2026,INV687198,County Shutters & Doors Ltd,"£3,893.69",Y195FFG3 520X620,1,8,"£2,544.05"
-6200,6000,72.64%,ORD711696,25/3/2026,INV691571,Thoroughbred Ind Dr,"£13,176.78",Y195FFG3 620X620,2,16,"£3,605.62"
-6900,4500,67.50%,ORD709799,3/3/2026,INV690755,Promstahl Ltd,"£5,413.17",Y195FFG3 460X700,1,14,"£1,759.45"`;
-
-      // ==========================================================
       // SETTINGS & STORAGE
       // ==========================================================
       const GITHUB_OWNER = "rob-hyrons";
       const GITHUB_REPO = "Cost-up";
       const GITHUB_PAGES_BASE = "https://rob-hyrons.github.io/Cost-up/";
       const GITHUB_API_CONTENTS = `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/contents/`;
-      const EXCEL_FILENAME = "";
 
       const AUTH_STORAGE_KEY = "costup_unlocked_v1";
       const EXPECTED_PASS = String.fromCharCode(83, 87, 83, 51, 50, 49, 33, 34, 163); // SWS321!"£
@@ -1696,11 +1495,12 @@
         oldPricesFlat: {},
         oldPricesByType: { "standard": {}, "high speed": {}, "high usage": {} },
 
-        // 2026 Sales Spread State
+        // 2026 Sales Spread State (imported separately from CSV/XLSX)
         salesOverlayActive: false,
-        salesMode: "qty", // "qty" | "net" | "orders"
+        salesMode: "qty", // "qty" | "net" | "old_net" | "diff" | "orders"
         salesDataLoaded: false,
-        salesMatrix: {}, // [height][width] = { qty, orderCount, totalRevenue, orders: [] }
+        salesFileName: "",
+        salesMatrix: {},
         salesHeights: [],
         salesWidths: [],
         salesTotalQty: 0,
@@ -1752,9 +1552,12 @@
       const motorTabNameEl = document.getElementById("motorTabName");
       const oldTabNameEl = document.getElementById("oldTabName");
       const gridDimsEl = document.getElementById("gridDims");
+      const salesFileNameEl = document.getElementById("salesFileName");
 
       const pricingControlsGroup = document.getElementById("pricingControlsGroup");
       const motorTypeSelect = document.getElementById("motorTypeSelect");
+      const lookupHeightLabel = document.getElementById("lookupHeightLabel");
+      const lookupWidthLabel = document.getElementById("lookupWidthLabel");
       const lookupHeight = document.getElementById("lookupHeight");
       const lookupWidth = document.getElementById("lookupWidth");
 
@@ -1768,8 +1571,10 @@
       const profitModeGroup = document.getElementById("profitModeGroup");
       const compareModeGroup = document.getElementById("compareModeGroup");
       const salesModeGroup = document.getElementById("salesModeGroup");
+      const salesOrdersTabBtn = document.getElementById("salesOrdersTabBtn");
       const importSalesWrap = document.getElementById("importSalesWrap");
       const salesFileInput = document.getElementById("salesFileInput");
+      const salesEmptyFileInput = document.getElementById("salesEmptyFileInput");
 
       const retailInputsWrap = document.getElementById("retailInputsWrap");
       const baseMarginInput = document.getElementById("baseMarginInput");
@@ -1806,6 +1611,7 @@
 
       const emptyState = document.getElementById("emptyState");
       const emptyStateTitle = document.getElementById("emptyStateTitle");
+      const salesEmptyState = document.getElementById("salesEmptyState");
       const tableScroll = document.getElementById("tableScroll");
       const matrixTable = document.getElementById("matrixTable");
       const ordersLogContainer = document.getElementById("ordersLogContainer");
@@ -1855,18 +1661,47 @@
       // ==========================================================
       // 2026 SALES SPREAD PARSING & AGGREGATION
       // ==========================================================
-      function parseSalesSpreadRows(rows) {
-        if (!rows || rows.length < 2) return;
+      function decodeBufferSmart(arrayBuffer) {
+        const utf8 = new TextDecoder("utf-8").decode(arrayBuffer);
+        if (utf8.includes("\uFFFD")) {
+          return new TextDecoder("windows-1252").decode(arrayBuffer);
+        }
+        return utf8;
+      }
+
+      function formatMarginDisplay(rawVal) {
+        const s = cleanText(rawVal);
+        if (!s) return "";
+        if (s.includes("%")) return s;
+        const num = parseFloat(s.replace(/[^0-9.-]/g, ""));
+        if (!Number.isFinite(num)) return s;
+        return (Math.abs(num) <= 2 ? (num * 100) : num).toFixed(2) + "%";
+      }
+
+      function formatBomDisplay(rawVal) {
+        const s = cleanText(rawVal);
+        if (!s) return "";
+        const num = parseFloat(s.replace(/[^0-9.-]/g, ""));
+        return Number.isFinite(num) ? formatGBP(num) : s;
+      }
+
+      function parseSalesSpreadRows(rows, fileName, sourceLabel) {
+        if (!rows || rows.length < 2) {
+          throw new Error("Sales file appears to be empty or missing rows.");
+        }
 
         const header = rows[0].map(c => cleanText(c).toLowerCase());
         const hIdx = header.findIndex(h => h.includes("height"));
         const wIdx = header.findIndex(h => h.includes("width"));
         const qIdx = header.findIndex(h => h === "quantity" || h.includes("qty"));
         const priceIdx = header.findIndex(h => h.includes("sell price") || h.includes("price"));
-        const orderIdx = header.findIndex(h => h.includes("order no") || h.includes("order"));
+        const orderIdx = header.findIndex(h => h.includes("order no") || (h.includes("order") && !h.includes("date")));
+        const dateIdx = header.findIndex(h => h.includes("order date") || h.includes("date"));
+        const invIdx = header.findIndex(h => h.includes("invoice"));
         const custIdx = header.findIndex(h => h.includes("trading name") || h.includes("customer"));
         const marginIdx = header.findIndex(h => h.includes("margin"));
         const codeIdx = header.findIndex(h => h.includes("stock code") || h.includes("code"));
+        const weekIdx = header.findIndex(h => h.includes("week"));
         const bomIdx = header.findIndex(h => h.includes("bom cost") || h.includes("bom"));
 
         const matrix = {};
@@ -1879,11 +1714,11 @@
 
         for (let i = 1; i < rows.length; i++) {
           const row = rows[i];
-          if (!row || row.length === 0 || row.every(c => c === "")) continue;
+          if (!row || row.length === 0 || row.every(c => cleanText(c) === "")) continue;
 
-          const h = parseInt(row[hIdx >= 0 ? hIdx : 0], 10);
-          const w = parseInt(row[wIdx >= 0 ? wIdx : 1], 10);
-          const q = parseInt(row[qIdx >= 0 ? qIdx : 9], 10) || 1;
+          const h = parseInt(String(row[hIdx >= 0 ? hIdx : 0]).replace(/[^0-9-]/g, ""), 10);
+          const w = parseInt(String(row[wIdx >= 0 ? wIdx : 1]).replace(/[^0-9-]/g, ""), 10);
+          const q = parseInt(String(row[qIdx >= 0 ? qIdx : 9]).replace(/[^0-9-]/g, ""), 10) || 1;
 
           if (isNaN(h) || isNaN(w)) continue;
 
@@ -1895,20 +1730,33 @@
             matrix[h][w] = { qty: 0, orderCount: 0, totalRevenue: 0, orders: [] };
           }
 
-          const sellStr = priceIdx >= 0 ? String(row[priceIdx]) : "";
-          const sellVal = parseFloat(sellStr.replace(/[£,\s"]/g, "")) || 0;
+          const rawSell = priceIdx >= 0 ? cleanText(row[priceIdx]) : "";
+          const sellCleaned = rawSell.replace(/[^0-9.-]/g, "");
+          const sellVal = sellCleaned !== "" ? (parseFloat(sellCleaned) || 0) : 0;
+
+          const orderNo = orderIdx >= 0 ? cleanText(row[orderIdx]) : "";
+          const orderDate = dateIdx >= 0 ? cleanText(row[dateIdx]) : "";
+          const invoiceNo = invIdx >= 0 ? cleanText(row[invIdx]) : "";
+          const customer = custIdx >= 0 ? cleanText(row[custIdx]) : "";
+          const margin = marginIdx >= 0 ? formatMarginDisplay(row[marginIdx]) : "";
+          const stockCode = codeIdx >= 0 ? cleanText(row[codeIdx]) : "";
+          const deliveryWeek = weekIdx >= 0 ? cleanText(row[weekIdx]) : "";
+          const bomCost = bomIdx >= 0 ? formatBomDisplay(row[bomIdx]) : "";
 
           matrix[h][w].qty += q;
           matrix[h][w].orderCount += 1;
           matrix[h][w].totalRevenue += sellVal;
           matrix[h][w].orders.push({
-            orderNo: orderIdx >= 0 ? cleanText(row[orderIdx]) : "",
-            customer: custIdx >= 0 ? cleanText(row[custIdx]) : "",
+            orderNo,
+            orderDate,
+            invoiceNo,
+            customer,
             price: sellVal,
             qty: q,
-            margin: marginIdx >= 0 ? cleanText(row[marginIdx]) : "",
-            stockCode: codeIdx >= 0 ? cleanText(row[codeIdx]) : "",
-            bomCost: bomIdx >= 0 ? cleanText(row[bomIdx]) : ""
+            margin,
+            stockCode,
+            deliveryWeek,
+            bomCost
           });
 
           totalQty += q;
@@ -1918,13 +1766,20 @@
             height: h,
             width: w,
             qty: q,
-            orderNo: orderIdx >= 0 ? cleanText(row[orderIdx]) : "",
-            customer: custIdx >= 0 ? cleanText(row[custIdx]) : "",
+            orderNo,
+            orderDate,
+            invoiceNo,
+            customer,
             price: sellVal,
-            margin: marginIdx >= 0 ? cleanText(row[marginIdx]) : "",
-            stockCode: codeIdx >= 0 ? cleanText(row[codeIdx]) : "",
-            bomCost: bomIdx >= 0 ? cleanText(row[bomIdx]) : ""
+            margin,
+            stockCode,
+            deliveryWeek,
+            bomCost
           });
+        }
+
+        if (ordersList.length === 0) {
+          throw new Error("No valid height/width sales rows found in file.");
         }
 
         state.salesMatrix = matrix;
@@ -1935,15 +1790,26 @@
         state.salesMaxQty = maxQty;
         state.salesRawRows = ordersList;
         state.salesDataLoaded = true;
+        state.salesFileName = fileName || "Sales CSV";
 
+        salesBadge.className = "badge green";
         salesBadge.textContent = `2026 Sales: ${totalQty} units (${ordersList.length} orders)`;
+        salesFileNameEl.textContent = `${state.salesFileName} (${ordersList.length} rows${sourceLabel ? ", " + sourceLabel : ""})`;
+        salesOrdersTabBtn.textContent = `Order Log (${ordersList.length})`;
+
+        salesOverlayCheckbox.disabled = false;
+        salesOverlayPill.classList.remove("disabled");
+        salesOverlayPill.title = "Overlay 2026 sales heatmap & quantities over Retail or Comparison grid";
       }
 
-      function initEmbeddedSales() {
-        const wb = XLSX.read(EMBEDDED_SALES_CSV, { type: "string" });
+      function parseSalesCsvText(csvText, fileName, sourceLabel) {
+        if (typeof XLSX === "undefined") {
+          throw new Error("SheetJS library failed to load. Please check internet connection.");
+        }
+        const wb = XLSX.read(csvText, { type: "string" });
         const sheet = wb.Sheets[wb.SheetNames[0]];
-        const rows = XLSX.utils.sheet_to_json(sheet, { header: 1 });
-        parseSalesSpreadRows(rows);
+        const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: "", raw: false });
+        parseSalesSpreadRows(rows, fileName, sourceLabel);
       }
 
       function getSalesHeatClass(qty) {
@@ -2178,7 +2044,6 @@
         }
 
         const liftingGrid = { "standard": {}, "high speed": {}, "high usage": {} };
-        let loadedEntries = 0;
 
         for (let r = 2; r < rows.length; r++) {
           const row = rows[r];
@@ -2192,12 +2057,7 @@
 
           for (const wc of widthCols) {
             const ref = cleanText(row[wc.index] || "");
-            if (ref !== "") {
-              liftingGrid[mType][hVal][wc.width] = ref;
-              loadedEntries++;
-            } else {
-              liftingGrid[mType][hVal][wc.width] = null;
-            }
+            liftingGrid[mType][hVal][wc.width] = ref !== "" ? ref : null;
           }
         }
 
@@ -2364,6 +2224,14 @@
         oldBadge.style.display = "inline-flex";
       }
 
+      function updateExportButtonState() {
+        if (state.activeTab === "sales") {
+          exportBtn.disabled = !state.salesDataLoaded;
+        } else {
+          exportBtn.disabled = state.heights.length === 0;
+        }
+      }
+
       function loadExcelArrayBuffer(arrayBuffer, fileName, sourceLabel) {
         showError("");
         showStatus("");
@@ -2418,16 +2286,11 @@
           renderControlPills();
           renderRefDrawer();
 
-          // Reset drawer state to strictly hidden by default
           refDrawer.classList.remove("visible");
           toggleRefBtn.textContent = "Show Motor Data";
           toggleRefBtn.style.display = (state.liftingLoaded || state.motorLoaded) ? "inline-flex" : "none";
 
-          exportBtn.disabled = false;
-          emptyState.style.display = "none";
-          tableToolbar.style.display = "flex";
-          tableScroll.style.display = "block";
-
+          updateExportButtonState();
           renderTable();
           updateBreakdown();
           if (state.isFit) applyFitZoom();
@@ -2438,13 +2301,15 @@
 
       async function loadFromGithub() {
         showError("");
-        showStatus("Checking GitHub repository (rob-hyrons/Cost-up) for Excel workbook...");
+        showStatus("Checking GitHub repository (rob-hyrons/Cost-up) for workbook & sales CSV...");
         emptyStateTitle.textContent = "Checking GitHub repository for Excel workbook...";
         reloadGithubBtn.disabled = true;
 
         try {
           let targetUrl = "";
           let targetName = "";
+          let salesCsvUrl = "";
+          let salesCsvName = "";
 
           try {
             const apiResp = await fetch(GITHUB_API_CONTENTS, {
@@ -2459,6 +2324,15 @@
                 if (excelFile) {
                   targetName = excelFile.name;
                   targetUrl = `${GITHUB_PAGES_BASE}${encodeURIComponent(excelFile.name)}?t=${Date.now()}`;
+                }
+
+                const csvFile = files.find(f =>
+                  f.type === "file" && /\.csv$/i.test(f.name) && /sales/i.test(f.name)
+                ) || files.find(f => f.type === "file" && /\.csv$/i.test(f.name));
+
+                if (csvFile) {
+                  salesCsvName = csvFile.name;
+                  salesCsvUrl = `${GITHUB_PAGES_BASE}${encodeURIComponent(csvFile.name)}?t=${Date.now()}`;
                 }
               }
             }
@@ -2475,9 +2349,34 @@
             }
           }
 
+          if (!salesCsvUrl) {
+            const csvCandidates = ["2026_sales_spread.csv", "sales_spread.csv", "sales.csv"];
+            for (const candidate of csvCandidates) {
+              const url = `${GITHUB_PAGES_BASE}${encodeURIComponent(candidate)}?t=${Date.now()}`;
+              try {
+                const headResp = await fetch(url, { method: "HEAD" });
+                if (headResp.ok) { salesCsvName = candidate; salesCsvUrl = url; break; }
+              } catch (e) {}
+            }
+          }
+
+          // Try loading Sales CSV from GitHub if found
+          if (salesCsvUrl) {
+            try {
+              const csvResp = await fetch(salesCsvUrl);
+              if (csvResp.ok) {
+                const csvBuf = await csvResp.arrayBuffer();
+                const csvText = decodeBufferSmart(csvBuf);
+                parseSalesCsvText(csvText, salesCsvName, "GitHub");
+              }
+            } catch (csvErr) {}
+          }
+
           if (!targetUrl) {
             emptyStateTitle.textContent = "No Excel workbook found on GitHub yet";
             showStatus(`Ready on ${GITHUB_PAGES_BASE} — upload your .xlsx or click "Import Excel Workbook" above.`);
+            updateExportButtonState();
+            renderTable();
             return;
           }
 
@@ -2505,14 +2404,24 @@
       }
 
       function handleLocalSalesFile(file) {
+        if (!file) return;
+        const isCsv = /\.csv$/i.test(file.name);
         const reader = new FileReader();
+
         reader.onload = (ev) => {
           try {
-            const data = new Uint8Array(ev.target.result);
-            const workbook = XLSX.read(data, { type: "array" });
-            const sheet = workbook.Sheets[workbook.SheetNames[0]];
-            const rows = XLSX.utils.sheet_to_json(sheet, { header: 1 });
-            parseSalesSpreadRows(rows);
+            showError("");
+            if (isCsv) {
+              const csvText = decodeBufferSmart(ev.target.result);
+              parseSalesCsvText(csvText, file.name, "Local CSV");
+            } else {
+              const data = new Uint8Array(ev.target.result);
+              const workbook = XLSX.read(data, { type: "array" });
+              const sheet = workbook.Sheets[workbook.SheetNames[0]];
+              const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: "", raw: false });
+              parseSalesSpreadRows(rows, file.name, "Local Excel");
+            }
+            updateExportButtonState();
             renderTable();
             updateBreakdown();
             showStatus(`Successfully imported ${file.name} (${state.salesTotalQty} units across ${state.salesTotalOrders} orders).`);
@@ -2520,6 +2429,7 @@
             showError("Failed to parse sales spreadsheet: " + err.message);
           }
         };
+
         reader.readAsArrayBuffer(file);
       }
 
@@ -2607,9 +2517,19 @@
       }
 
       function evaluateCell(height, width) {
+        const discount = sanitizePct(state.customerDiscountPct);
+        const oldRetail = getOldRetailForCell(height, width);
+        const oldNet = oldRetail !== null ? oldRetail * (1 - discount / 100) : null;
+        const salesInfo = state.salesMatrix[height]?.[width] || null;
+
         const baseCost = state.baseGrid[height] ? state.baseGrid[height][width] : null;
         if (baseCost === null || baseCost === undefined) {
-          return { emptyBase: true };
+          return {
+            emptyBase: true,
+            oldRetail,
+            oldNet,
+            salesInfo
+          };
         }
 
         const mType = state.selectedMotorType;
@@ -2638,7 +2558,6 @@
 
         const baseMargin = sanitizePct(state.baseMarginPct);
         const motorMargin = getActiveMotorMarginPct();
-        const discount = sanitizePct(state.customerDiscountPct);
 
         const baseNet = baseCost / (1 - baseMargin / 100);
         const mcNet = mcCost / (1 - motorMargin / 100);
@@ -2650,11 +2569,10 @@
         const totalProfit = totalNet - totalCost;
         const achievedMarginPct = totalNet > 0 ? (totalProfit / totalNet) * 100 : 0;
 
-        const oldRetail = getOldRetailForCell(height, width);
         const diffPrice = oldRetail !== null ? (retailPrice - oldRetail) : null;
         const diffPct = (oldRetail !== null && oldRetail > 0) ? ((retailPrice - oldRetail) / oldRetail) * 100 : null;
-
-        const salesInfo = state.salesMatrix[height]?.[width] || null;
+        const netDiff = oldNet !== null ? (totalNet - oldNet) : null;
+        const netDiffPct = (oldNet !== null && oldNet > 0) ? ((totalNet - oldNet) / oldNet) * 100 : null;
 
         return {
           emptyBase: false,
@@ -2677,8 +2595,11 @@
           totalProfit,
           achievedMarginPct,
           oldRetail,
+          oldNet,
           diffPrice,
           diffPct,
+          netDiff,
+          netDiffPct,
           salesInfo
         };
       }
@@ -2761,7 +2682,8 @@
       function updateToolbarLabels(maxHeatVal) {
         tableSubBadge.className = "badge";
         const typeLabel = formatTypeLabel(state.selectedMotorType);
-        const marginSummary = `Base ${sanitizePct(state.baseMarginPct)}% · ${typeLabel} M&C ${getActiveMotorMarginPct()}% · Disc ${sanitizePct(state.customerDiscountPct)}%`;
+        const discPct = sanitizePct(state.customerDiscountPct);
+        const marginSummary = `Base ${sanitizePct(state.baseMarginPct)}% · ${typeLabel} M&C ${getActiveMotorMarginPct()}% · Disc ${discPct}%`;
 
         heatmapLegend.style.display = "none";
         heatmapToggleBtn.style.display = "none";
@@ -2775,7 +2697,7 @@
           tableHeading.textContent = "Retail & Margin Matrix (£)";
           tableSubBadge.textContent = marginSummary;
           exportBtn.textContent = state.retailMode === "net" ? "Export Net CSV" : "Export Retail CSV";
-          if (state.salesOverlayActive) {
+          if (state.salesOverlayActive && state.salesDataLoaded) {
             salesOverlayLegend.style.display = "inline-flex";
             salesMaxLabel.textContent = `${state.salesMaxQty} Units Max`;
           }
@@ -2801,7 +2723,7 @@
               : `(Max ±${formatGBP(maxHeatVal)})`;
           }
 
-          if (state.salesOverlayActive) {
+          if (state.salesOverlayActive && state.salesDataLoaded) {
             salesOverlayLegend.style.display = "inline-flex";
             salesMaxLabel.textContent = `${state.salesMaxQty} Units Max`;
           }
@@ -2810,22 +2732,86 @@
             tableHeading.textContent = "2026 Sales New Net Price Matrix (£)";
             tableSubBadge.className = "badge accent";
             tableSubBadge.textContent = `${state.salesTotalQty} Units · ${marginSummary}`;
-            exportBtn.textContent = "Export Sales Net Value CSV";
+            exportBtn.textContent = "Export Sales New Net CSV";
+            salesOverlayLegend.style.display = "inline-flex";
+            salesMaxLabel.textContent = `${state.salesMaxQty} Units Max`;
+          } else if (state.salesMode === "old_net") {
+            tableHeading.textContent = "2026 Sales Old Net Price Matrix (£)";
+            tableSubBadge.className = "badge purple";
+            tableSubBadge.textContent = `${state.salesTotalQty} Units · ${typeLabel} · Disc ${discPct}%`;
+            exportBtn.textContent = "Export Sales Old Net CSV";
+            salesOverlayLegend.style.display = "inline-flex";
+            salesMaxLabel.textContent = `${state.salesMaxQty} Units Max`;
+          } else if (state.salesMode === "diff") {
+            tableHeading.textContent = "2026 Sales Differential (Old Net → New Net)";
+            tableSubBadge.className = "badge orange";
+            tableSubBadge.textContent = `${state.salesTotalQty} Units · ${marginSummary}`;
+            exportBtn.textContent = "Export Sales Net Diff CSV";
+
+            heatmapToggleBtn.style.display = "inline-flex";
+            heatmapToggleBtn.classList.toggle("heatmap-active", state.heatMapEnabled);
+            heatmapToggleBtn.textContent = state.heatMapEnabled ? "Heat Map: ON" : "Heat Map: OFF";
+
+            if (state.heatMapEnabled && state.oldLoaded && state.heights.length > 0) {
+              heatmapLegend.style.display = "inline-flex";
+              heatmapMaxLabel.textContent = `(Max ±${formatGBP(maxHeatVal)})`;
+            }
+          } else if (state.salesMode === "orders") {
+            tableHeading.textContent = "2026 Sales Order Log";
+            tableSubBadge.className = "badge green";
+            tableSubBadge.textContent = `${state.salesTotalOrders} Order Lines · ${state.salesTotalQty} Units`;
+            exportBtn.textContent = "Export Order Log CSV";
           } else {
-            tableHeading.textContent = "2026 Sales Size Matrix";
+            tableHeading.textContent = "2026 Sales Size Matrix (Quantity)";
             tableSubBadge.className = "badge green";
             tableSubBadge.textContent = `${state.salesTotalQty} Units Sold Across ${state.salesTotalOrders} Orders`;
             exportBtn.textContent = "Export Sales Quantity CSV";
+            salesOverlayLegend.style.display = "inline-flex";
+            salesMaxLabel.textContent = `${state.salesMaxQty} Units Max`;
           }
-          salesOverlayLegend.style.display = "inline-flex";
-          salesMaxLabel.textContent = `${state.salesMaxQty} Units Max`;
         }
       }
 
       // ==========================================================
-      // TABLE RENDERING (MATRIX & SALES GRID)
+      // VISIBILITY SYNC & TABLE RENDERING
       // ==========================================================
+      function syncMainVisibility() {
+        updateExportButtonState();
+
+        if (state.activeTab === "sales") {
+          emptyState.style.display = "none";
+          if (!state.salesDataLoaded) {
+            salesEmptyState.style.display = "block";
+            tableToolbar.style.display = "none";
+            tableScroll.style.display = "none";
+            return false;
+          }
+          salesEmptyState.style.display = "none";
+          tableToolbar.style.display = "flex";
+          tableScroll.style.display = "block";
+          return true;
+        }
+
+        salesEmptyState.style.display = "none";
+        if (state.heights.length === 0 || state.widths.length === 0) {
+          emptyState.style.display = "block";
+          tableToolbar.style.display = "none";
+          tableScroll.style.display = "none";
+          return false;
+        }
+
+        emptyState.style.display = "none";
+        tableToolbar.style.display = "flex";
+        tableScroll.style.display = "block";
+        return true;
+      }
+
       function renderTable() {
+        if (!syncMainVisibility()) {
+          updateToolbarLabels(0);
+          return;
+        }
+
         if (state.activeTab === "sales") {
           renderSalesTab();
           return;
@@ -2833,11 +2819,6 @@
 
         ordersLogContainer.style.display = "none";
         matrixTable.style.display = "table";
-
-        if (state.heights.length === 0 || state.widths.length === 0) {
-          updateToolbarLabels(0);
-          return;
-        }
 
         let maxHeatAbs = 0;
         const cellCache = {};
@@ -2917,8 +2898,7 @@
               const hasSales = res.salesInfo && res.salesInfo.qty > 0;
               const salesQty = hasSales ? res.salesInfo.qty : 0;
 
-              // Apply 2026 Sales Heatmap Overlay when checkbox is active
-              if (state.salesOverlayActive && hasSales) {
+              if (state.salesOverlayActive && state.salesDataLoaded && hasSales) {
                 if (state.activeTab === "retail") {
                   td.classList.add(getSalesHeatClass(salesQty));
                 } else if (state.activeTab === "compare") {
@@ -2926,7 +2906,7 @@
                 }
               }
 
-              const salesBadgeHtml = (state.salesOverlayActive && hasSales)
+              const salesBadgeHtml = (state.salesOverlayActive && state.salesDataLoaded && hasSales)
                 ? `<span class="sales-badge ${salesQty >= 3 ? 'heavy' : ''}" title="2026 Sales: ${salesQty} units (${res.salesInfo.orderCount} order)">🔥 ${salesQty}</span>`
                 : "";
 
@@ -2962,23 +2942,25 @@
                 } else {
                   td.innerHTML = `${formatGBP(res.retailPrice)} ${salesBadgeHtml}`;
                 }
-              } else if (state.profitMode === "margin") {
-                td.innerHTML = `
-                  <div class="cell-split">
-                    <span class="total profit-val">${formatGBP(res.totalProfit)} ${salesBadgeHtml}</span>
-                    <span class="sub">${res.achievedMarginPct.toFixed(1)}% margin</span>
-                  </div>
-                `;
-              } else if (state.profitMode === "split") {
-                td.innerHTML = `
-                  <div class="cell-split">
-                    <span class="total profit-val">${formatGBP(res.totalProfit)} ${salesBadgeHtml}</span>
-                    <span class="sub">Base: ${formatGBP(res.baseProfit)} + M&amp;C: ${formatGBP(res.mcProfit)}</span>
-                  </div>
-                `;
               } else if (state.activeTab === "profit") {
-                td.classList.add("profit-cell");
-                td.innerHTML = `${formatGBP(res.totalProfit)} ${salesBadgeHtml}`;
+                if (state.profitMode === "margin") {
+                  td.innerHTML = `
+                    <div class="cell-split">
+                      <span class="total profit-val">${formatGBP(res.totalProfit)} ${salesBadgeHtml}</span>
+                      <span class="sub">${res.achievedMarginPct.toFixed(1)}% margin</span>
+                    </div>
+                  `;
+                } else if (state.profitMode === "split") {
+                  td.innerHTML = `
+                    <div class="cell-split">
+                      <span class="total profit-val">${formatGBP(res.totalProfit)} ${salesBadgeHtml}</span>
+                      <span class="sub">Base: ${formatGBP(res.baseProfit)} + M&amp;C: ${formatGBP(res.mcProfit)}</span>
+                    </div>
+                  `;
+                } else {
+                  td.classList.add("profit-cell");
+                  td.innerHTML = `${formatGBP(res.totalProfit)} ${salesBadgeHtml}`;
+                }
               } else {
                 // Price Comparison
                 if (res.oldRetail === null) {
@@ -3024,24 +3006,23 @@
       }
 
       // ==========================================================
-      // SALES TAB RENDERING (QUANTITY, NEW NET PRICE, ORDER LOG)
+      // SALES TAB RENDERING (QTY, NEW NET, OLD NET, DIFF, ORDERS)
       // ==========================================================
       function renderSalesTab() {
-        updateToolbarLabels(0);
-
         if (state.salesMode === "orders") {
+          updateToolbarLabels(0);
           matrixTable.style.display = "none";
           ordersLogContainer.style.display = "block";
 
-          let rowsHtml = state.salesRawRows.map(o => `
+          const rowsHtml = state.salesRawRows.map(o => `
             <tr>
               <td><strong>${escapeHtml(o.orderNo || '—')}</strong></td>
               <td>${escapeHtml(o.customer || '—')}</td>
-              <td><strong>${o.height} mm × ${o.width} mm</strong></td>
+              <td><strong>${o.width} mm × ${o.height} mm</strong></td>
               <td><span class="badge ${o.qty > 1 ? 'purple' : ''}">Qty: ${o.qty}</span></td>
               <td>${formatGBP(o.price)}</td>
-              <td>${escapeHtml(o.margin)}</td>
-              <td>${escapeHtml(o.bomCost)}</td>
+              <td>${escapeHtml(o.margin || '—')}</td>
+              <td>${escapeHtml(o.bomCost || '—')}</td>
               <td><code>${escapeHtml(o.stockCode || '—')}</code></td>
             </tr>
           `).join("");
@@ -3052,7 +3033,7 @@
                 <tr>
                   <th>Order No</th>
                   <th>Customer</th>
-                  <th>Size (H × W)</th>
+                  <th>Size (W × H)</th>
                   <th>Quantity</th>
                   <th>Sell Price</th>
                   <th>Margin</th>
@@ -3071,21 +3052,86 @@
         ordersLogContainer.style.display = "none";
         matrixTable.style.display = "table";
 
+        const mode = state.salesMode; // "qty" | "net" | "old_net" | "diff"
         const heights = state.salesHeights;
         const widths = state.salesWidths;
 
-        const isNetMode = state.salesMode === "net";
+        if ((mode === "old_net" || mode === "diff") && !state.oldLoaded) {
+          updateToolbarLabels(0);
+          matrixTable.innerHTML = `
+            <tbody>
+              <tr>
+                <td style="text-align:center; padding:40px; border:none; color:var(--text-muted);">
+                  <strong>No "Old Prices" tab found in the loaded workbook.</strong><br />
+                  Load your Excel workbook containing an <code>Old Prices</code> tab to calculate ${mode === "old_net" ? "Old Net Prices" : "Old → New Differentials"}.
+                </td>
+              </tr>
+            </tbody>
+          `;
+          applyZoomCSS();
+          return;
+        }
 
-        // Totals accumulators
+        if (mode === "diff" && state.heights.length === 0) {
+          updateToolbarLabels(0);
+          matrixTable.innerHTML = `
+            <tbody>
+              <tr>
+                <td style="text-align:center; padding:40px; border:none; color:var(--text-muted);">
+                  <strong>No Excel pricing workbook loaded.</strong><br />
+                  Load your Excel workbook with <code>95mm Base Cost</code> and <code>Old Prices</code> tabs to calculate the differential.
+                </td>
+              </tr>
+            </tbody>
+          `;
+          applyZoomCSS();
+          return;
+        }
+
+        let maxAbsDiff = 0;
+        const salesCalcCache = {};
+        if (mode !== "qty") {
+          heights.forEach(h => {
+            salesCalcCache[h] = {};
+            widths.forEach(w => {
+              const entry = state.salesMatrix[h]?.[w];
+              if (entry && entry.qty > 0) {
+                const calc = evaluateCell(h, w);
+                salesCalcCache[h][w] = calc;
+                if (mode === "diff" && !calc.emptyBase && calc.netDiff !== null) {
+                  const totalDiff = entry.qty * calc.netDiff;
+                  if (Math.abs(totalDiff) > maxAbsDiff) {
+                    maxAbsDiff = Math.abs(totalDiff);
+                  }
+                }
+              }
+            });
+          });
+        }
+
+        updateToolbarLabels(maxAbsDiff);
+
         const colTotals = {};
-        widths.forEach(w => colTotals[w] = 0);
+        const colOldTotals = {};
+        const colHasData = {};
+        widths.forEach(w => {
+          colTotals[w] = 0;
+          colOldTotals[w] = 0;
+          colHasData[w] = false;
+        });
+
         let grandTotalValue = 0;
+        let grandOldTotal = 0;
+        let grandHasData = false;
 
         const thead = document.createElement("thead");
         const headRow = document.createElement("tr");
         const corner = document.createElement("th");
         corner.className = "corner";
-        corner.textContent = isNetMode ? "Height \\ Width (Net £)" : "Height ↓ \\ Width →";
+        corner.textContent = mode === "net"
+          ? "Height \\ Width (New Net £)"
+          : (mode === "old_net" ? "Height \\ Width (Old Net £)"
+            : (mode === "diff" ? "Height \\ Width (Old → New Diff)" : "Height ↓ \\ Width →"));
         headRow.appendChild(corner);
 
         widths.forEach((w, colIdx) => {
@@ -3096,7 +3142,10 @@
         });
 
         const totalTh = document.createElement("th");
-        totalTh.textContent = isNetMode ? "Row Net Total" : "Total Qty";
+        totalTh.textContent = mode === "net"
+          ? "Row New Net Total"
+          : (mode === "old_net" ? "Row Old Net Total"
+            : (mode === "diff" ? "Row Diff Total" : "Total Qty"));
         headRow.appendChild(totalTh);
         thead.appendChild(headRow);
 
@@ -3110,6 +3159,8 @@
           tr.appendChild(rowTh);
 
           let rowSum = 0;
+          let rowOldSum = 0;
+          let rowHasData = false;
 
           widths.forEach((w, colIdx) => {
             const td = document.createElement("td");
@@ -3117,29 +3168,35 @@
             const qty = entry ? entry.qty : 0;
 
             if (qty > 0) {
-              td.className = "cell-data " + getSalesHeatClass(qty);
+              td.className = "cell-data";
               td.dataset.height = h;
               td.dataset.width = w;
               td.dataset.row = rowIdx;
               td.dataset.col = colIdx;
 
+              if (mode !== "diff") {
+                td.classList.add(getSalesHeatClass(qty));
+              }
+
               if (state.pinned && state.pinned.height === h && state.pinned.width === w) {
                 td.classList.add("pinned-cell");
               }
 
-              if (isNetMode) {
-                // Calculate New Net Price figure
-                const cellCalc = evaluateCell(h, w);
-                const hasNet = !cellCalc.emptyBase && cellCalc.totalNet > 0;
-                const unitNet = hasNet ? cellCalc.totalNet : 0;
-                const totalNetVal = qty * unitNet;
+              const cellCalc = salesCalcCache[h]?.[w];
 
+              if (mode === "net") {
+                const hasNet = cellCalc && !cellCalc.emptyBase && cellCalc.totalNet > 0;
                 if (hasNet) {
+                  const unitNet = cellCalc.totalNet;
+                  const totalNetVal = qty * unitNet;
                   rowSum += totalNetVal;
                   colTotals[w] += totalNetVal;
                   grandTotalValue += totalNetVal;
+                  rowHasData = true;
+                  colHasData[w] = true;
+                  grandHasData = true;
 
-                  td.title = `Size: ${h} × ${w} mm | Qty: ${qty} | Unit Net: ${formatGBP(unitNet)} | Total Net: ${formatGBP(totalNetVal)}`;
+                  td.title = `Width: ${w} mm × Height: ${h} mm | Qty: ${qty} | Unit New Net: ${formatGBP(unitNet)} | Total: ${formatGBP(totalNetVal)}`;
                   td.innerHTML = `
                     <div class="cell-split">
                       <span class="total">${formatGBP(totalNetVal)}</span>
@@ -3147,11 +3204,88 @@
                     </div>
                   `;
                 } else {
-                  td.title = `Size: ${h} × ${w} mm | Qty: ${qty} | (Base cost not in workbook)`;
+                  td.title = `Width: ${w} mm × Height: ${h} mm | Qty: ${qty} | (Base cost not in workbook)`;
                   td.innerHTML = `
                     <div class="cell-split">
                       <span class="total" style="color:#b45309;">${qty} sold</span>
                       <span class="sub" style="color:#94a3b8;">Base N/A</span>
+                    </div>
+                  `;
+                }
+              } else if (mode === "old_net") {
+                const hasOldNet = cellCalc && cellCalc.oldNet !== null && cellCalc.oldNet !== undefined;
+                if (hasOldNet) {
+                  const unitOldNet = cellCalc.oldNet;
+                  const totalOldNetVal = qty * unitOldNet;
+                  rowSum += totalOldNetVal;
+                  colTotals[w] += totalOldNetVal;
+                  grandTotalValue += totalOldNetVal;
+                  rowHasData = true;
+                  colHasData[w] = true;
+                  grandHasData = true;
+
+                  td.title = `Width: ${w} mm × Height: ${h} mm | Qty: ${qty} | Unit Old Net: ${formatGBP(unitOldNet)} | Total: ${formatGBP(totalOldNetVal)}`;
+                  td.innerHTML = `
+                    <div class="cell-split">
+                      <span class="total">${formatGBP(totalOldNetVal)}</span>
+                      <span class="sub">${qty} × ${formatGBP(unitOldNet)}</span>
+                    </div>
+                  `;
+                } else {
+                  td.title = `Width: ${w} mm × Height: ${h} mm | Qty: ${qty} | (Old Price not in workbook)`;
+                  td.innerHTML = `
+                    <div class="cell-split">
+                      <span class="total" style="color:#b45309;">${qty} sold</span>
+                      <span class="sub" style="color:#94a3b8;">Old N/A</span>
+                    </div>
+                  `;
+                }
+              } else if (mode === "diff") {
+                const hasNewNet = cellCalc && !cellCalc.emptyBase && cellCalc.totalNet > 0;
+                const hasOldNet = cellCalc && cellCalc.oldNet !== null && cellCalc.oldNet !== undefined;
+
+                if (hasNewNet && hasOldNet) {
+                  const unitDiff = cellCalc.netDiff;
+                  const totalDiff = qty * unitDiff;
+                  const pctDiff = cellCalc.netDiffPct;
+                  const totalOld = qty * cellCalc.oldNet;
+
+                  rowSum += totalDiff;
+                  rowOldSum += totalOld;
+                  colTotals[w] += totalDiff;
+                  colOldTotals[w] += totalOld;
+                  grandTotalValue += totalDiff;
+                  grandOldTotal += totalOld;
+
+                  rowHasData = true;
+                  colHasData[w] = true;
+                  grandHasData = true;
+
+                  const heat = getHeatMapStyle(totalDiff, maxAbsDiff);
+                  if (heat.bg) {
+                    td.style.backgroundColor = heat.bg;
+                    td.style.color = heat.fg;
+                  } else {
+                    if (totalDiff > 0.004) td.classList.add("diff-pos");
+                    else if (totalDiff < -0.004) td.classList.add("diff-neg");
+                  }
+
+                  td.title = `Width: ${w} mm × Height: ${h} mm | Qty: ${qty} | Old Net: ${formatGBP(cellCalc.oldNet)} → New Net: ${formatGBP(cellCalc.totalNet)} | Diff: ${formatSignedGBP(totalDiff)}`;
+                  td.innerHTML = `
+                    <div class="cell-split">
+                      <span class="total">${formatSignedGBP(totalDiff)}</span>
+                      <span class="sub" style="color:inherit; opacity:0.85;">${qty} × ${formatSignedGBP(unitDiff)}${pctDiff !== null ? ` (${formatSignedPct(pctDiff)})` : ""}</span>
+                    </div>
+                  `;
+                } else {
+                  const reason = !hasNewNet ? "Base N/A" : "Old N/A";
+                  td.classList.add("blank-cell");
+                  td.style.cursor = "pointer";
+                  td.title = `Width: ${w} mm × Height: ${h} mm | Qty: ${qty} | ${reason}`;
+                  td.innerHTML = `
+                    <div class="cell-split">
+                      <span class="total" style="color:#b45309;">${qty} sold</span>
+                      <span class="sub" style="color:#94a3b8;">${reason}</span>
                     </div>
                   `;
                 }
@@ -3160,8 +3294,11 @@
                 rowSum += qty;
                 colTotals[w] += qty;
                 grandTotalValue += qty;
+                rowHasData = true;
+                colHasData[w] = true;
+                grandHasData = true;
 
-                td.title = `Size: ${h} × ${w} mm | Units: ${qty} | Orders: ${entry.orderCount}`;
+                td.title = `Width: ${w} mm × Height: ${h} mm | Units: ${qty} | Orders: ${entry.orderCount}`;
                 td.innerHTML = `<strong>${qty}</strong>`;
               }
             } else {
@@ -3176,44 +3313,67 @@
           const rowTotalTd = document.createElement("td");
           rowTotalTd.style.fontWeight = "700";
           rowTotalTd.style.background = "#f1f5f9";
-          if (isNetMode) {
-            rowTotalTd.textContent = rowSum > 0 ? formatGBP(rowSum) : "—";
+          if (!rowHasData) {
+            rowTotalTd.textContent = "—";
+          } else if (mode === "net" || mode === "old_net") {
+            rowTotalTd.textContent = formatGBP(rowSum);
+          } else if (mode === "diff") {
+            const rowPct = rowOldSum > 0 ? (rowSum / rowOldSum) * 100 : null;
+            rowTotalTd.style.color = rowSum > 0.004 ? "#991b1b" : (rowSum < -0.004 ? "#1e40af" : "var(--text)");
+            rowTotalTd.textContent = formatSignedGBP(rowSum) + (rowPct !== null ? ` (${formatSignedPct(rowPct)})` : "");
           } else {
-            rowTotalTd.textContent = rowSum > 0 ? rowSum : "—";
+            rowTotalTd.textContent = rowSum;
           }
           tr.appendChild(rowTotalTd);
 
           tbody.appendChild(tr);
         });
 
-        // Footer with Column Totals & Grand Total in bottom-right corner
+        // Footer with Column Totals & Grand Total
         const tfoot = document.createElement("tfoot");
         const footRow = document.createElement("tr");
         const footCorner = document.createElement("th");
         footCorner.className = "corner";
-        footCorner.textContent = isNetMode ? "Col Net Total" : "Total Qty";
+        footCorner.textContent = mode === "net"
+          ? "Col New Net"
+          : (mode === "old_net" ? "Col Old Net"
+            : (mode === "diff" ? "Col Diff Total" : "Total Qty"));
         footRow.appendChild(footCorner);
 
         widths.forEach(w => {
           const td = document.createElement("td");
-          if (isNetMode) {
-            td.textContent = colTotals[w] > 0 ? formatGBP(colTotals[w]) : "—";
+          if (!colHasData[w]) {
+            td.textContent = "—";
+          } else if (mode === "net" || mode === "old_net") {
+            td.textContent = formatGBP(colTotals[w]);
+          } else if (mode === "diff") {
+            td.style.color = colTotals[w] > 0.004 ? "#991b1b" : (colTotals[w] < -0.004 ? "#1e40af" : "var(--text)");
+            td.textContent = formatSignedGBP(colTotals[w]);
           } else {
-            td.textContent = colTotals[w] > 0 ? colTotals[w] : "—";
+            td.textContent = colTotals[w];
           }
           footRow.appendChild(td);
         });
 
         // Bottom right-hand corner grand total
         const grandTotalTd = document.createElement("td");
-        grandTotalTd.style.color = "#c2410c";
         grandTotalTd.style.fontWeight = "800";
-        grandTotalTd.style.fontSize = isNetMode ? "0.92rem" : "0.88rem";
-        if (isNetMode) {
+        grandTotalTd.style.fontSize = mode === "qty" ? "0.88rem" : "0.92rem";
+
+        if (!grandHasData) {
+          grandTotalTd.textContent = "—";
+        } else if (mode === "net" || mode === "old_net") {
+          grandTotalTd.style.color = "#c2410c";
           grandTotalTd.textContent = formatGBP(grandTotalValue);
+        } else if (mode === "diff") {
+          const grandPct = grandOldTotal > 0 ? (grandTotalValue / grandOldTotal) * 100 : null;
+          grandTotalTd.style.color = grandTotalValue > 0.004 ? "#991b1b" : (grandTotalValue < -0.004 ? "#1e40af" : "var(--text)");
+          grandTotalTd.textContent = formatSignedGBP(grandTotalValue) + (grandPct !== null ? ` (${formatSignedPct(grandPct)})` : "");
         } else {
+          grandTotalTd.style.color = "#c2410c";
           grandTotalTd.textContent = state.salesTotalQty;
         }
+
         footRow.appendChild(grandTotalTd);
         tfoot.appendChild(footRow);
 
@@ -3323,7 +3483,6 @@
         }
         const { height, width } = state.pinned;
 
-        // Check Sales Data for this size
         const salesEntry = state.salesMatrix[height]?.[width] || null;
         const salesText = salesEntry
           ? `<strong style="color:#c2410c;">${salesEntry.qty} sold (${salesEntry.orderCount} order${salesEntry.orderCount > 1 ? 's' : ''})</strong>`
@@ -3334,17 +3493,32 @@
         breakdownBar.classList.toggle("sales-bar", state.activeTab === "sales");
 
         if (state.activeTab === "sales") {
+          if (!state.salesDataLoaded) {
+            breakdownBar.classList.remove("visible");
+            return;
+          }
+          const qty = salesEntry ? salesEntry.qty : 0;
           const rev = salesEntry ? formatGBP(salesEntry.totalRevenue) : "£0.00";
           const cellCalc = evaluateCell(height, width);
-          const hasNet = !cellCalc.emptyBase && cellCalc.totalNet > 0;
-          const netTotalText = hasNet && salesEntry ? formatGBP(salesEntry.qty * cellCalc.totalNet) : "—";
+          const hasNewNet = !cellCalc.emptyBase && cellCalc.totalNet > 0;
+          const hasOldNet = cellCalc.oldNet !== null && cellCalc.oldNet !== undefined;
+
+          const newNetTotalText = hasNewNet && qty > 0 ? formatGBP(qty * cellCalc.totalNet) : "—";
+          const oldNetTotalText = hasOldNet && qty > 0 ? formatGBP(qty * cellCalc.oldNet) : "—";
+          const diffTotal = (hasNewNet && hasOldNet && qty > 0) ? (qty * cellCalc.netDiff) : null;
+          const diffColor = diffTotal > 0.004 ? "#b91c1c" : (diffTotal < -0.004 ? "#1d4ed8" : "var(--text)");
+          const diffText = diffTotal !== null
+            ? `${formatSignedGBP(diffTotal)}${cellCalc.netDiffPct !== null ? ` (${formatSignedPct(cellCalc.netDiffPct)})` : ""}`
+            : "—";
 
           breakdownValues.innerHTML = `
-            <span>Size: <strong>${height} mm × ${width} mm</strong></span>
-            <span>2026 Units Sold: <strong>${salesEntry ? salesEntry.qty : 0}</strong></span>
-            <span>Orders: <strong>${salesEntry ? salesEntry.orderCount : 0}</strong></span>
-            ${hasNet ? `<span>Unit Net: <strong>${formatGBP(cellCalc.totalNet)}</strong></span>` : ""}
-            <span>Total New Net Value: <strong style="color:#b45309; font-size:0.98rem;">${netTotalText}</strong></span>
+            <span>Size (W × H): <strong>${width} mm × ${height} mm</strong></span>
+            <span>2026 Units Sold: <strong>${qty}</strong> (${salesEntry ? salesEntry.orderCount : 0} orders)</span>
+            ${hasNewNet ? `<span>Unit New Net: <strong>${formatGBP(cellCalc.totalNet)}</strong></span>` : ""}
+            <span>Total New Net: <strong style="color:#b45309;">${newNetTotalText}</strong></span>
+            ${hasOldNet ? `<span>Unit Old Net: <strong>${formatGBP(cellCalc.oldNet)}</strong></span>` : ""}
+            <span>Total Old Net: <strong style="color:var(--purple);">${oldNetTotalText}</strong></span>
+            <span>Total Diff (Old → New): <strong style="color:${diffColor}; font-size:0.96rem;">${diffText}</strong></span>
             <span>Historic Revenue: <strong>${rev}</strong></span>
           `;
           breakdownBar.classList.add("visible");
@@ -3424,7 +3598,10 @@
           tabButtons.forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
 
           const isSales = tab === "sales";
-          pricingControlsGroup.style.display = isSales ? "none" : "inline-flex";
+          pricingControlsGroup.style.display = (isSales && state.salesMode === "orders") ? "none" : "inline-flex";
+          lookupHeightLabel.style.display = isSales ? "none" : "inline-flex";
+          lookupWidthLabel.style.display = isSales ? "none" : "inline-flex";
+
           costModeGroup.style.display = tab === "cost" ? "inline-flex" : "none";
           retailModeGroup.style.display = tab === "retail" ? "inline-flex" : "none";
           profitModeGroup.style.display = tab === "profit" ? "inline-flex" : "none";
@@ -3443,18 +3620,25 @@
 
       // 2026 Sales Overlay Checkbox Listener
       salesOverlayCheckbox.addEventListener("change", () => {
+        if (!state.salesDataLoaded) {
+          salesOverlayCheckbox.checked = false;
+          return;
+        }
         state.salesOverlayActive = salesOverlayCheckbox.checked;
         salesOverlayPill.classList.toggle("checked", state.salesOverlayActive);
         renderTable();
         updateBreakdown();
       });
 
-      // Sales Tab Mode Selection: Quantity vs New Net Price vs Order Log
+      // Sales Tab Mode Selection: Quantity vs New Net vs Old Net vs Diff vs Order Log
       salesModeGroup.querySelectorAll("button").forEach(btn => {
         btn.addEventListener("click", () => {
           salesModeGroup.querySelectorAll("button").forEach(b => b.classList.remove("active"));
           btn.classList.add("active");
           state.salesMode = btn.dataset.salesMode;
+          if (state.activeTab === "sales") {
+            pricingControlsGroup.style.display = state.salesMode === "orders" ? "none" : "inline-flex";
+          }
           renderTable();
           updateBreakdown();
         });
@@ -3465,6 +3649,28 @@
         if (!file) return;
         handleLocalSalesFile(file);
         e.target.value = "";
+      });
+
+      salesEmptyFileInput.addEventListener("change", (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        handleLocalSalesFile(file);
+        e.target.value = "";
+      });
+
+      salesEmptyState.addEventListener("dragover", (e) => {
+        e.preventDefault();
+        salesEmptyState.classList.add("dragover");
+      });
+      salesEmptyState.addEventListener("dragleave", () => {
+        salesEmptyState.classList.remove("dragover");
+      });
+      salesEmptyState.addEventListener("drop", (e) => {
+        e.preventDefault();
+        salesEmptyState.classList.remove("dragover");
+        const file = e.dataTransfer.files[0];
+        if (!file) return;
+        handleLocalSalesFile(file);
       });
 
       function onMarginOrDiscountChange() {
@@ -3527,7 +3733,6 @@
         updateBreakdown();
       });
 
-      // Fixed Show/Hide Motor Data Drawer Button
       toggleRefBtn.addEventListener("click", () => {
         const isVisible = refDrawer.classList.toggle("visible");
         toggleRefBtn.textContent = isVisible ? "Hide Motor Data" : "Show Motor Data";
@@ -3598,40 +3803,130 @@
       });
 
       // CSV Export
+      function csvEscape(val) {
+        const s = String(val === null || val === undefined ? "" : val);
+        return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+      }
+
       exportBtn.addEventListener("click", () => {
         if (state.activeTab === "sales") {
-          const isNet = state.salesMode === "net";
-          const lines = [];
-          lines.push(["Height \\ Width", ...state.salesWidths.map(w => `w${w}`), isNet ? "Row Net Total" : "Total Qty"].join(","));
-          
-          let grandTotal = 0;
-          state.salesHeights.forEach(h => {
-            let row = [h];
-            let rowSum = 0;
-            state.salesWidths.forEach(w => {
-              const entry = state.salesMatrix[h]?.[w];
-              const q = entry ? entry.qty : 0;
-              if (isNet) {
-                const cellCalc = evaluateCell(h, w);
-                const hasNet = !cellCalc.emptyBase && cellCalc.totalNet > 0;
-                const netVal = hasNet ? (q * cellCalc.totalNet) : 0;
-                rowSum += netVal;
-                row.push(netVal > 0 ? netVal.toFixed(2) : "");
-              } else {
-                rowSum += q;
-                row.push(q > 0 ? q : "");
-              }
-            });
-            grandTotal += rowSum;
-            row.push(rowSum > 0 ? (isNet ? rowSum.toFixed(2) : rowSum) : "");
-            lines.push(row.join(","));
-          });
+          if (!state.salesDataLoaded) return;
 
-          const blob = new Blob([lines.join("\r\n")], { type: "text/csv;charset=utf-8;" });
+          const mode = state.salesMode;
+          const lines = [];
+          let fileName = "2026_Sales_Quantity_Matrix.csv";
+
+          if (mode === "orders") {
+            lines.push([
+              "Width Band",
+              "Height Band",
+              "Margin",
+              "Order No",
+              "Order Date",
+              "Invoice No",
+              "Trading Name",
+              "Sell Price",
+              "Stock code",
+              "Quantity",
+              "Delivery Week No",
+              "BOM Cost"
+            ].join(","));
+            state.salesRawRows.forEach(o => {
+              lines.push([
+                o.width,
+                o.height,
+                csvEscape(o.margin),
+                csvEscape(o.orderNo),
+                csvEscape(o.orderDate),
+                csvEscape(o.invoiceNo),
+                csvEscape(o.customer),
+                csvEscape(formatGBP(o.price)),
+                csvEscape(o.stockCode),
+                o.qty,
+                csvEscape(o.deliveryWeek),
+                csvEscape(o.bomCost)
+              ].join(","));
+            });
+            fileName = "2026_Sales_Orders_Log.csv";
+          } else {
+            const totalColLabel = mode === "net"
+              ? "Row New Net Total"
+              : (mode === "old_net" ? "Row Old Net Total"
+                : (mode === "diff" ? "Row Diff Total" : "Total Qty"));
+
+            lines.push(["Height \\ Width", ...state.salesWidths.map(w => `w${w}`), totalColLabel].join(","));
+
+            state.salesHeights.forEach(h => {
+              const row = [h];
+              let rowSum = 0;
+              let rowHasData = false;
+
+              state.salesWidths.forEach(w => {
+                const entry = state.salesMatrix[h]?.[w];
+                const q = entry ? entry.qty : 0;
+
+                if (q <= 0) {
+                  row.push("");
+                  return;
+                }
+
+                if (mode === "net") {
+                  const calc = evaluateCell(h, w);
+                  if (!calc.emptyBase && calc.totalNet > 0) {
+                    const val = q * calc.totalNet;
+                    rowSum += val;
+                    rowHasData = true;
+                    row.push(val.toFixed(2));
+                  } else {
+                    row.push("");
+                  }
+                } else if (mode === "old_net") {
+                  const calc = evaluateCell(h, w);
+                  if (calc.oldNet !== null && calc.oldNet !== undefined) {
+                    const val = q * calc.oldNet;
+                    rowSum += val;
+                    rowHasData = true;
+                    row.push(val.toFixed(2));
+                  } else {
+                    row.push("");
+                  }
+                } else if (mode === "diff") {
+                  const calc = evaluateCell(h, w);
+                  if (!calc.emptyBase && calc.totalNet > 0 && calc.oldNet !== null && calc.oldNet !== undefined) {
+                    const val = q * calc.netDiff;
+                    rowSum += val;
+                    rowHasData = true;
+                    row.push(val.toFixed(2));
+                  } else {
+                    row.push("");
+                  }
+                } else {
+                  rowSum += q;
+                  rowHasData = true;
+                  row.push(q);
+                }
+              });
+
+              if (!rowHasData) {
+                row.push("");
+              } else if (mode === "qty") {
+                row.push(rowSum);
+              } else {
+                row.push(rowSum.toFixed(2));
+              }
+              lines.push(row.join(","));
+            });
+
+            if (mode === "net") fileName = "2026_Sales_New_Net_Price_Matrix.csv";
+            else if (mode === "old_net") fileName = "2026_Sales_Old_Net_Price_Matrix.csv";
+            else if (mode === "diff") fileName = "2026_Sales_Net_Diff_Matrix.csv";
+          }
+
+          const blob = new Blob(["\uFEFF" + lines.join("\r\n")], { type: "text/csv;charset=utf-8;" });
           const url = URL.createObjectURL(blob);
           const a = document.createElement("a");
           a.href = url;
-          a.download = isNet ? "2026_Sales_Net_Price_Matrix.csv" : "2026_Sales_Quantity_Matrix.csv";
+          a.download = fileName;
           document.body.appendChild(a);
           a.click();
           document.body.removeChild(a);
@@ -3667,22 +3962,21 @@
           lines.push(row.join(","));
         }
 
-        const blob = new Blob([lines.join("\r\n")], { type: "text/csv;charset=utf-8;" });
+        const blob = new Blob(["\uFEFF" + lines.join("\r\n")], { type: "text/csv;charset=utf-8;" });
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
         a.href = url;
         const codePrefix = state.stockCode ? `${state.stockCode}_` : "";
         const typeSuffix = state.selectedMotorType.replace(/\s+/g, "_");
-        let modeSuffix = state.activeTab === "profit" ? "profit" : (state.activeTab === "compare" ? "compare" : "retail");
+        const modeSuffix = state.activeTab === "cost"
+          ? "cost"
+          : (state.activeTab === "profit" ? "profit" : (state.activeTab === "compare" ? "compare" : "retail"));
         a.download = `${codePrefix}${typeSuffix}_${modeSuffix}.csv`;
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
         URL.revokeObjectURL(url);
       });
-
-      // Initialize Embedded 2026 Sales Data
-      initEmbeddedSales();
 
       // Check session unlock state on startup
       try {
