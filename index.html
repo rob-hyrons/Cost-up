@@ -1290,7 +1290,7 @@
                 <div id="profitModeGroup" class="segmented" role="group" aria-label="Profit display mode" style="display:none;">
                   <button type="button" class="active" data-profit-mode="profit">Profit (£)</button>
                   <button type="button" data-profit-mode="margin">Profit + Margin %</button>
-                  <button type="button" data-profit-mode="split">Split (Base + M&amp;C)</button>
+                  <button type="button" data-profit-mode="split">Split (Base+Ctrls + Motor)</button>
                 </div>
 
                 <div id="compareModeGroup" class="segmented" role="group" aria-label="Comparison display mode" style="display:none;">
@@ -1323,49 +1323,49 @@
             <div id="retailInputsWrap" class="margin-inputs-grid" style="display:none;">
               <div class="margin-field">
                 <div class="margin-field-head">
-                  <label for="baseMarginInput">Base Cost Margin</label>
+                  <label for="baseMarginInput">Base Cost &amp; Controls Margin</label>
                 </div>
                 <div class="input-with-unit">
                   <input id="baseMarginInput" type="number" min="0" max="99.9" step="0.5" value="0" />
                   <span class="unit">%</span>
                 </div>
-                <span class="field-hint">Base Net = Base ÷ (1 − Margin%)</span>
+                <span class="field-hint">Base+Ctrls Net = (Base + Ctrls) ÷ (1 − %)</span>
               </div>
 
               <div id="stdMarginCard" class="margin-field active-motor-margin">
                 <div class="margin-field-head">
-                  <label for="stdMarginInput">Standard Motor &amp; Controls</label>
+                  <label for="stdMarginInput">Standard Motor</label>
                   <span class="active-tag">Active</span>
                 </div>
                 <div class="input-with-unit">
                   <input id="stdMarginInput" type="number" min="0" max="99.9" step="0.5" value="0" />
                   <span class="unit">%</span>
                 </div>
-                <span class="field-hint">M&amp;C Net = (Motor + Ctrls) ÷ (1 − %)</span>
+                <span class="field-hint">Motor Net = Motor ÷ (1 − %)</span>
               </div>
 
               <div id="hsMarginCard" class="margin-field">
                 <div class="margin-field-head">
-                  <label for="hsMarginInput">High Speed Motor &amp; Controls</label>
+                  <label for="hsMarginInput">High Speed Motor</label>
                   <span class="active-tag">Active</span>
                 </div>
                 <div class="input-with-unit">
                   <input id="hsMarginInput" type="number" min="0" max="99.9" step="0.5" value="0" />
                   <span class="unit">%</span>
                 </div>
-                <span class="field-hint">M&amp;C Net = (Motor + Ctrls) ÷ (1 − %)</span>
+                <span class="field-hint">Motor Net = Motor ÷ (1 − %)</span>
               </div>
 
               <div id="huMarginCard" class="margin-field">
                 <div class="margin-field-head">
-                  <label for="huMarginInput">High Usage Motor &amp; Controls</label>
+                  <label for="huMarginInput">High Usage Motor</label>
                   <span class="active-tag">Active</span>
                 </div>
                 <div class="input-with-unit">
                   <input id="huMarginInput" type="number" min="0" max="99.9" step="0.5" value="0" />
                   <span class="unit">%</span>
                 </div>
-                <span class="field-hint">M&amp;C Net = (Motor + Ctrls) ÷ (1 − %)</span>
+                <span class="field-hint">Motor Net = Motor ÷ (1 − %)</span>
               </div>
 
               <div class="margin-field discount-field">
@@ -1460,7 +1460,7 @@
             <div class="hint-box" style="max-width:780px; margin:0 auto;">
               <strong>Expected Sales Headers:</strong><br />
               <code>distributor_name</code>, <code>order_id</code>, <code>order_date</code>, <code>clear_opening_width</code>, <code>clear_opening_height</code>, <code>stock_code</code>, <code>power_code</code>, <strong>Column H</strong> (<code>drive_range</code>: <code>Standard</code> / <code>HiSpeed</code> / <code>HiUsage</code>), <code>drive_name</code>, <code>price_after_discount</code>, <code>discount_amount</code>, <code>retail_price</code>, <code>discount</code>, <code>quantity</code>, <code>line_total</code>.<br />
-              Tip: If you upload a sales CSV/Excel file with <code>sales</code> in the filename to your GitHub repository (<code>rob-hyrons/Cost-up</code>), it will load automatically alongside the workbook.
+              Tip: If you upload a sales CSV/Excel file with <code>sales</code> or <code>orders</code> in the filename to your GitHub repository (<code>rob-hyrons/Cost-up</code>), it will load automatically alongside the workbook.
             </div>
           </div>
 
@@ -1525,10 +1525,10 @@
         salesDriveFilter: "all", // "all" | "standard" | "high speed" | "high usage"
         snapSalesToBands: true,
 
-        salesAllOrders: [],     // all raw parsed rows
-        salesFilteredOrders: [],// filtered by salesDriveFilter
-        salesMatrix: {},        // aggregated for Sales Size Matrix (filtered by salesDriveFilter)
-        salesOverlayMatrix: {}, // aggregated for Heatmap Overlay (filtered by selectedMotorType)
+        salesAllOrders: [],
+        salesFilteredOrders: [],
+        salesMatrix: {},
+        salesOverlayMatrix: {},
         salesHeights: [],
         salesWidths: [],
         salesTotalQty: 0,
@@ -1827,7 +1827,6 @@
       function rebuildSalesAggregates() {
         if (!state.salesDataLoaded) return;
 
-        // 1. Sales Size Matrix (uses salesDriveFilter: all | standard | high speed | high usage)
         const mainAgg = aggregateSalesOrders(
           state.salesAllOrders,
           state.salesDriveFilter,
@@ -1841,7 +1840,6 @@
         state.salesTotalOrders = mainAgg.totalOrders;
         state.salesMaxQty = mainAgg.maxQty;
 
-        // 2. Heatmap Overlay Matrix (filtered by active selectedMotorType when Col H exists)
         const overlayFilter = state.salesHasDriveType ? state.selectedMotorType : "all";
         const overlayAgg = aggregateSalesOrders(
           state.salesAllOrders,
@@ -1851,7 +1849,6 @@
         state.salesOverlayMatrix = overlayAgg.matrix;
         state.salesOverlayMaxQty = overlayAgg.maxQty;
 
-        // Update Badges & Labels
         const totalAllQty = state.salesAllOrders.reduce((s, o) => s + o.qty, 0);
         salesBadge.className = "badge green";
         if (state.salesHasDriveType && state.salesDriveFilter !== "all" && state.activeTab === "sales") {
@@ -1869,7 +1866,6 @@
           throw new Error("Sales file appears to be empty or missing rows.");
         }
 
-        // Locate header row (handles optional leading blank rows)
         let headerRowIdx = 0;
         for (let r = 0; r < Math.min(6, rows.length); r++) {
           const candidate = (rows[r] || []).map(c => cleanText(c).toLowerCase());
@@ -1884,7 +1880,6 @@
 
         const header = rows[headerRowIdx].map(c => cleanText(c).toLowerCase());
 
-        // Match headers from the new format snippet (with clean fallbacks)
         const custIdx = findColIdx(header, [
           h => h === "distributor_name",
           h => h.includes("distributor"),
@@ -1945,7 +1940,7 @@
           h => h.includes("drive_name")
         ]);
 
-        // Net price column: explicitly use price_after_discount
+        // Net price column: price_after_discount
         const netPriceIdx = findColIdx(header, [
           h => h === "price_after_discount",
           h => h.includes("price_after_discount"),
@@ -2325,7 +2320,7 @@
           return fallbackIdx;
         }
 
-        const stdCol = findNameCol(/\bstandard\b/i, 0);
+        const stdCol = findNameCol(/\b(standard|std)\b/i, 0);
         const hsCol = findNameCol(/\b(high|hi)[\s_-]*speed\b/i, 2);
         const huCol = findNameCol(/\b(high|hi)[\s_-]*usage\b/i, 4);
         const ctrlCol = findNameCol(/\bcontrol(s)?\b/i, 6);
@@ -2465,8 +2460,7 @@
         oldBadge.textContent = `Old Prices: ${loadedCount} cells`;
         oldBadge.style.display = "inline-flex";
       }
-
-      function updateExportButtonState() {
+	  function updateExportButtonState() {
         if (state.activeTab === "sales") {
           exportBtn.disabled = !state.salesDataLoaded;
         } else {
@@ -2474,7 +2468,7 @@
         }
       }
 
-function looksLikeSalesHeaders(rows) {
+      function looksLikeSalesHeaders(rows) {
         if (!rows || rows.length < 2) return false;
         for (let r = 0; r < Math.min(6, rows.length); r++) {
           const candidate = (rows[r] || []).map(c => cleanText(c).toLowerCase());
@@ -2512,7 +2506,6 @@ function looksLikeSalesHeaders(rows) {
           const oldSheetName = findMatchingSheet(sheetNames, ["oldprices", "oldprice", "oldretailprices"], /oldprice/);
 
           if (!baseSheetName) {
-            // Auto-detect if this Excel file is an orders/sales spreadsheet
             const firstSheet = workbook.Sheets[sheetNames[0]];
             const salesRows = XLSX.utils.sheet_to_json(firstSheet, { header: 1, defval: "", raw: false });
             if (looksLikeSalesHeaders(salesRows)) {
@@ -2564,7 +2557,6 @@ function looksLikeSalesHeaders(rows) {
           renderControlPills();
           renderRefDrawer();
 
-          // Re-snap sales data to newly loaded pricing bands if already loaded
           if (state.salesDataLoaded) {
             rebuildSalesAggregates();
           }
@@ -2647,7 +2639,6 @@ function looksLikeSalesHeaders(rows) {
             }
           }
 
-          // Load Sales file from GitHub if found
           if (salesFileUrl) {
             try {
               const salesResp = await fetch(salesFileUrl);
@@ -2691,6 +2682,7 @@ function looksLikeSalesHeaders(rows) {
           reloadGithubBtn.disabled = false;
         }
       }
+
       function handleLocalExcelFile(file) {
         const reader = new FileReader();
         reader.onload = (ev) => {
@@ -2835,6 +2827,7 @@ function looksLikeSalesHeaders(rows) {
         if (baseCost === null || baseCost === undefined) {
           return {
             emptyBase: true,
+            missingMotor: false,
             oldRetail,
             oldNet,
             salesInfo
@@ -2844,36 +2837,45 @@ function looksLikeSalesHeaders(rows) {
         let motorRef = null;
         let motorCost = 0;
         let motorNote = "";
+        let missingMotor = false;
 
         if (state.liftingLoaded) {
           motorRef = state.liftingGrid[mType]?.[height]?.[width] || null;
-          if (!motorRef) motorNote = "No lifting ref";
+          if (!motorRef) {
+            motorNote = "No lifting ref";
+            missingMotor = true;
+          }
         }
 
-        if (state.motorLoaded && motorRef) {
-          const matched = state.motorPrices[mType]?.[normalizeKey(motorRef)];
-          if (matched) {
-            motorCost = matched.cost;
-          } else {
-            motorNote = "No motor price";
+        if (state.motorLoaded) {
+          if (motorRef) {
+            const matched = state.motorPrices[mType]?.[normalizeKey(motorRef)];
+            if (matched) {
+              motorCost = matched.cost;
+            } else {
+              motorNote = "No motor price";
+              missingMotor = true;
+            }
+          } else if (state.liftingLoaded) {
+            missingMotor = true;
           }
         }
 
         const ctrlInfo = getSelectedControlsInfo();
         const controlCost = ctrlInfo.cost;
-        const mcCost = motorCost + controlCost;
-        const totalCost = baseCost + mcCost;
+        const basePlusControlsCost = baseCost + controlCost;
+        const totalCost = basePlusControlsCost + motorCost;
 
         const baseMargin = sanitizePct(state.baseMarginPct);
         const motorMargin = sanitizePct(state.motorMargins[mType] || 0);
 
-        const baseNet = baseCost / (1 - baseMargin / 100);
-        const mcNet = mcCost / (1 - motorMargin / 100);
-        const totalNet = baseNet + mcNet;
+        const baseNet = basePlusControlsCost / (1 - baseMargin / 100);
+        const motorNet = motorCost / (1 - motorMargin / 100);
+        const totalNet = baseNet + motorNet;
         const retailPrice = totalNet / (1 - discount / 100);
 
-        const baseProfit = baseNet - baseCost;
-        const mcProfit = mcNet - mcCost;
+        const baseProfit = baseNet - basePlusControlsCost;
+        const motorProfit = motorNet - motorCost;
         const totalProfit = totalNet - totalCost;
         const achievedMarginPct = totalNet > 0 ? (totalProfit / totalNet) * 100 : 0;
 
@@ -2884,22 +2886,23 @@ function looksLikeSalesHeaders(rows) {
 
         return {
           emptyBase: false,
+          missingMotor,
           baseCost,
           motorRef,
           motorCost,
           motorNote,
           controlCost,
           controlLabels: ctrlInfo.labels,
-          mcCost,
+          basePlusControlsCost,
           totalCost,
           baseMargin,
           motorMargin,
           baseNet,
-          mcNet,
+          motorNet,
           totalNet,
           retailPrice,
           baseProfit,
-          mcProfit,
+          motorProfit,
           totalProfit,
           achievedMarginPct,
           oldRetail,
@@ -2912,7 +2915,6 @@ function looksLikeSalesHeaders(rows) {
         };
       }
 
-      // Evaluates New Net Price across all orders in a Sales Matrix cell (respecting each order's Col H drive type)
       function evaluateSalesCell(height, width, entry) {
         if (!entry || entry.qty <= 0) return null;
 
@@ -2923,7 +2925,7 @@ function looksLikeSalesHeaders(rows) {
           for (const order of entry.orders) {
             const effType = order.driveType || state.selectedMotorType;
             const calc = evaluateCell(height, width, effType);
-            if (!calc.emptyBase && calc.totalNet > 0) {
+            if (!calc.emptyBase && !calc.missingMotor && calc.totalNet > 0) {
               newNetTotal += order.qty * calc.totalNet;
               validNewNetQty += order.qty;
             }
@@ -2934,7 +2936,6 @@ function looksLikeSalesHeaders(rows) {
         const hasSalesNet = entry.validSalesNetQty > 0;
         const actualNetTotal = entry.totalSalesNet;
 
-        // If all orders in the cell have both New Net and Actual Net (price_after_discount), compare apples-to-apples
         let comparableNewNet = 0;
         let comparableActualNet = 0;
         let comparableQty = 0;
@@ -2944,7 +2945,7 @@ function looksLikeSalesHeaders(rows) {
             if (order.priceAfterDiscount === null) continue;
             const effType = order.driveType || state.selectedMotorType;
             const calc = evaluateCell(height, width, effType);
-            if (!calc.emptyBase && calc.totalNet > 0) {
+            if (!calc.emptyBase && !calc.missingMotor && calc.totalNet > 0) {
               comparableNewNet += order.qty * calc.totalNet;
               comparableActualNet += order.qty * order.priceAfterDiscount;
               comparableQty += order.qty;
@@ -3055,7 +3056,7 @@ function looksLikeSalesHeaders(rows) {
         tableSubBadge.className = "badge";
         const typeLabel = formatTypeLabel(state.selectedMotorType);
         const discPct = sanitizePct(state.customerDiscountPct);
-        const marginSummary = `Base ${sanitizePct(state.baseMarginPct)}% · ${typeLabel} M&C ${getActiveMotorMarginPct()}% · Disc ${discPct}%`;
+        const marginSummary = `Base+Ctrls ${sanitizePct(state.baseMarginPct)}% · ${typeLabel} Motor ${getActiveMotorMarginPct()}% · Disc ${discPct}%`;
 
         heatmapLegend.style.display = "none";
         heatmapToggleBtn.style.display = "none";
@@ -3104,7 +3105,7 @@ function looksLikeSalesHeaders(rows) {
             ? (state.salesDriveFilter === "all" ? "All Drive Types (Col H)" : `Col H: ${formatDriveLabel(state.salesDriveFilter)}`)
             : "All Rows";
           const salesMarginSummary = state.salesDriveFilter === "all"
-            ? `Base ${sanitizePct(state.baseMarginPct)}% · Std ${sanitizePct(state.motorMargins["standard"])}% · HS ${sanitizePct(state.motorMargins["high speed"])}% · HU ${sanitizePct(state.motorMargins["high usage"])}%`
+            ? `Base+Ctrls ${sanitizePct(state.baseMarginPct)}% · Std ${sanitizePct(state.motorMargins["standard"])}% · HS ${sanitizePct(state.motorMargins["high speed"])}% · HU ${sanitizePct(state.motorMargins["high usage"])}%`
             : marginSummary;
 
           if (state.salesMode === "net") {
@@ -3206,7 +3207,7 @@ function looksLikeSalesHeaders(rows) {
           for (const w of state.widths) {
             const res = evaluateCell(h, w);
             cellCache[h][w] = res;
-            if (state.activeTab === "compare" && !res.emptyBase && res.diffPrice !== null) {
+            if (state.activeTab === "compare" && !res.emptyBase && !res.missingMotor && res.diffPrice !== null) {
               const metric = state.compareMode === "pct" ? res.diffPct : res.diffPrice;
               if (metric !== null && Math.abs(metric) > maxHeatAbs) {
                 maxHeatAbs = Math.abs(metric);
@@ -3260,9 +3261,9 @@ function looksLikeSalesHeaders(rows) {
             const td = document.createElement("td");
             const res = cellCache[h][w];
 
-            if (res.emptyBase) {
+            if (res.emptyBase || res.missingMotor) {
               td.className = "blank-cell";
-              td.textContent = "—";
+              td.textContent = "";
             } else {
               td.className = "cell-data";
               td.dataset.height = h;
@@ -3333,7 +3334,7 @@ function looksLikeSalesHeaders(rows) {
                   td.innerHTML = `
                     <div class="cell-split">
                       <span class="total profit-val">${formatGBP(res.totalProfit)} ${salesBadgeHtml}</span>
-                      <span class="sub">Base: ${formatGBP(res.baseProfit)} + M&amp;C: ${formatGBP(res.mcProfit)}</span>
+                      <span class="sub">Base+Ctrls: ${formatGBP(res.baseProfit)} + Motor: ${formatGBP(res.motorProfit)}</span>
                     </div>
                   `;
                 } else {
@@ -3341,7 +3342,6 @@ function looksLikeSalesHeaders(rows) {
                   td.innerHTML = `${formatGBP(res.totalProfit)} ${salesBadgeHtml}`;
                 }
               } else {
-                // Price Comparison
                 if (res.oldRetail === null) {
                   td.className = "blank-cell";
                   td.textContent = "—";
@@ -3447,7 +3447,7 @@ function looksLikeSalesHeaders(rows) {
         ordersLogContainer.style.display = "none";
         matrixTable.style.display = "table";
 
-        const mode = state.salesMode; // "qty" | "net" | "actual_net" | "diff"
+        const mode = state.salesMode;
         const heights = state.salesHeights;
         const widths = state.salesWidths;
 
@@ -3594,11 +3594,11 @@ function looksLikeSalesHeaders(rows) {
                     </div>
                   `;
                 } else {
-                  td.title = `Width: ${w} mm × Height: ${h} mm | Qty: ${qty} | (Base cost not in workbook)`;
+                  td.title = `Width: ${w} mm × Height: ${h} mm | Qty: ${qty} | (Base or motor price not available)`;
                   td.innerHTML = `
                     <div class="cell-split">
                       <span class="total" style="color:#b45309;">${qty} sold</span>
-                      <span class="sub" style="color:#94a3b8;">Base N/A</span>
+                      <span class="sub" style="color:#94a3b8;">Matrix N/A</span>
                     </div>
                   `;
                 }
@@ -3663,7 +3663,7 @@ function looksLikeSalesHeaders(rows) {
                     </div>
                   `;
                 } else {
-                  const reason = (!cellCalc || !cellCalc.hasNewNet) ? "Base N/A" : "Net N/A";
+                  const reason = (!cellCalc || !cellCalc.hasNewNet) ? "Matrix N/A" : "Net N/A";
                   td.classList.add("blank-cell");
                   td.style.cursor = "pointer";
                   td.title = `Width: ${w} mm × Height: ${h} mm | Qty: ${qty} | ${reason}`;
@@ -3675,7 +3675,6 @@ function looksLikeSalesHeaders(rows) {
                   `;
                 }
               } else {
-                // Quantity Grid Mode
                 rowSum += qty;
                 colTotals[w] += qty;
                 grandTotalValue += qty;
@@ -3694,7 +3693,6 @@ function looksLikeSalesHeaders(rows) {
             tr.appendChild(td);
           });
 
-          // Row Total Cell
           const rowTotalTd = document.createElement("td");
           rowTotalTd.style.fontWeight = "700";
           rowTotalTd.style.background = "#f1f5f9";
@@ -3714,7 +3712,6 @@ function looksLikeSalesHeaders(rows) {
           tbody.appendChild(tr);
         });
 
-        // Footer with Column Totals & Grand Total
         const tfoot = document.createElement("tfoot");
         const footRow = document.createElement("tr");
         const footCorner = document.createElement("th");
@@ -3740,7 +3737,6 @@ function looksLikeSalesHeaders(rows) {
           footRow.appendChild(td);
         });
 
-        // Bottom right-hand corner grand total
         const grandTotalTd = document.createElement("td");
         grandTotalTd.style.fontWeight = "800";
         grandTotalTd.style.fontSize = mode === "qty" ? "0.88rem" : "0.92rem";
@@ -3911,7 +3907,7 @@ function looksLikeSalesHeaders(rows) {
           : `None${salesTypeNote}`;
 
         const res = evaluateCell(height, width);
-        if (res.emptyBase) {
+        if (res.emptyBase || res.missingMotor) {
           breakdownBar.classList.remove("visible");
           return;
         }
@@ -3936,8 +3932,8 @@ function looksLikeSalesHeaders(rows) {
             <span>Size: <strong>${height} mm × ${width} mm</strong></span>
             <span>Motor Type: <strong>${formatTypeLabel(state.selectedMotorType)}</strong></span>
             <span>Total Cost: <strong>${formatGBP(res.totalCost)}</strong></span>
-            <span>Base Net (${res.baseMargin}%): <strong>${formatGBP(res.baseNet)}</strong></span>
-            <span>M&amp;C Net (${res.motorMargin}%): <strong>${formatGBP(res.mcNet)}</strong></span>
+            <span>Base+Ctrls Net (${res.baseMargin}%): <strong>${formatGBP(res.baseNet)}</strong></span>
+            <span>Motor Net (${res.motorMargin}%): <strong>${formatGBP(res.motorNet)}</strong></span>
             <span>Total Net: <strong style="color:var(--accent);">${formatGBP(res.totalNet)}</strong> (${res.achievedMarginPct.toFixed(1)}% margin)</span>
             <span>Discount: <strong>${sanitizePct(state.customerDiscountPct)}%</strong></span>
             <span>Retail Price: <strong style="color:var(--primary); font-size:0.98rem;">${formatGBP(res.retailPrice)}</strong></span>
@@ -3947,6 +3943,8 @@ function looksLikeSalesHeaders(rows) {
           breakdownValues.innerHTML = `
             <span>Size: <strong>${height} mm × ${width} mm</strong></span>
             <span>Total Cost: <strong>${formatGBP(res.totalCost)}</strong></span>
+            <span>Base+Ctrls Profit (${res.baseMargin}%): <strong>${formatGBP(res.baseProfit)}</strong></span>
+            <span>Motor Profit (${res.motorMargin}%): <strong>${formatGBP(res.motorProfit)}</strong></span>
             <span>Retail Price: <strong>${formatGBP(res.retailPrice)}</strong></span>
             <span>Sale Net (after disc): <strong>${formatGBP(res.totalNet)}</strong></span>
             <span>Total Profit: <strong style="color:var(--green); font-size:0.98rem;">${formatGBP(res.totalProfit)}</strong> (${res.achievedMarginPct.toFixed(1)}% margin)</span>
@@ -4008,7 +4006,6 @@ function looksLikeSalesHeaders(rows) {
         });
       });
 
-      // Column H Drive Type Filter Listener (Sales Tab)
       salesDriveSelect.addEventListener("change", () => {
         state.salesDriveFilter = salesDriveSelect.value;
         if (state.salesDriveFilter !== "all") {
@@ -4022,7 +4019,6 @@ function looksLikeSalesHeaders(rows) {
         updateBreakdown();
       });
 
-      // Snap exact opening sizes up to pricing matrix bands toggle
       snapBandsCheckbox.addEventListener("change", () => {
         state.snapSalesToBands = snapBandsCheckbox.checked;
         snapBandsPill.classList.toggle("checked", state.snapSalesToBands);
@@ -4032,7 +4028,6 @@ function looksLikeSalesHeaders(rows) {
         updateBreakdown();
       });
 
-      // 2026 Sales Overlay Checkbox Listener
       salesOverlayCheckbox.addEventListener("change", () => {
         if (!state.salesDataLoaded) {
           salesOverlayCheckbox.checked = false;
@@ -4044,7 +4039,6 @@ function looksLikeSalesHeaders(rows) {
         updateBreakdown();
       });
 
-      // Sales Tab Mode Selection
       salesModeGroup.querySelectorAll("button").forEach(btn => {
         btn.addEventListener("click", () => {
           salesModeGroup.querySelectorAll("button").forEach(b => b.classList.remove("active"));
@@ -4111,7 +4105,7 @@ function looksLikeSalesHeaders(rows) {
       stdMarginInput.addEventListener("input", onMarginOrDiscountChange);
       hsMarginInput.addEventListener("input", onMarginOrDiscountChange);
       huMarginInput.addEventListener("input", onMarginOrDiscountChange);
-      discountInput.addEventListener("input",onMarginOrDiscountChange);
+      discountInput.addEventListener("input", onMarginOrDiscountChange);
 
       motorTypeSelect.addEventListener("change", () => {
         state.selectedMotorType = motorTypeSelect.value;
@@ -4364,7 +4358,7 @@ function looksLikeSalesHeaders(rows) {
           const row = [state.stockCode || "", h];
           for (const w of state.widths) {
             const res = evaluateCell(h, w);
-            if (res.emptyBase) {
+            if (res.emptyBase || res.missingMotor) {
               row.push("");
             } else if (state.activeTab === "cost") {
               row.push(res.totalCost.toFixed(2));
