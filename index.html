@@ -721,15 +721,69 @@
     /* Breakdown Bar */
     .breakdown-bar {
       display: none;
-      align-items: center;
-      justify-content: space-between;
-      flex-wrap: wrap;
+      flex-direction: column;
+      align-items: stretch;
       gap: 10px;
       background: var(--primary-soft);
       border: 1px solid #bfdbfe;
       border-radius: var(--radius);
       padding: 10px 16px;
       font-size: 0.84rem;
+    }
+
+    .breakdown-header-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      width: 100%;
+    }
+
+    .breakdown-orders-wrap {
+      width: 100%;
+      overflow-x: auto;
+      max-height: 280px;
+      overflow-y: auto;
+      border-top: 1px solid rgba(15, 23, 42, 0.12);
+      padding-top: 10px;
+    }
+
+    .breakdown-orders-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.78rem;
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+    }
+
+    .breakdown-orders-table th {
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      background: #f1f5f9;
+      padding: 6px 9px;
+      text-align: left;
+      border-bottom: 2px solid var(--border-strong);
+      font-weight: 700;
+      white-space: nowrap;
+      color: var(--text);
+    }
+
+    .breakdown-orders-table td {
+      padding: 6px 9px;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .breakdown-orders-table tr:last-child td {
+      border-bottom: none;
+    }
+
+    .breakdown-orders-table tr:hover td {
+      background: #fffbeb;
     }
 
     .breakdown-bar.profit-bar {
@@ -1080,6 +1134,32 @@
       white-space: nowrap;
     }
 
+    .orders-table th.sortable {
+      cursor: pointer;
+      user-select: none;
+      transition: background 0.12s, color 0.12s;
+    }
+
+    .orders-table th.sortable:hover {
+      background: #e2e8f0;
+    }
+
+    .orders-table th.sort-active {
+      background: #dbeafe;
+      color: #1e40af;
+    }
+
+    .sort-indicator {
+      display: inline-block;
+      margin-left: 5px;
+      font-size: 0.72rem;
+      opacity: 0.55;
+    }
+
+    .orders-table th.sort-active .sort-indicator {
+      opacity: 1;
+    }
+
     .orders-table td {
       padding: 7px 10px;
       border-bottom: 1px solid var(--border);
@@ -1249,13 +1329,15 @@
                   </label>
                 </div>
 
-                <!-- Column H Drive Type Filter (visible on Sales Size Matrix tab) -->
+                <!-- Column H Drive Type & Column G Phase Filter (visible on Sales Size Matrix tab) -->
                 <div id="salesFilterControls" class="control-group" style="display:none;">
                   <label class="inline-label">
-                    Drive Type (Col H):
+                    Drive Type (Col H / Phase Col G):
                     <select id="salesDriveSelect" class="highlight-select">
                       <option value="all">(Select All)</option>
-                      <option value="standard">Standard</option>
+                      <option value="standard">Standard (All)</option>
+                      <option value="standard_1ph">Standard 1 Phase</option>
+                      <option value="standard_3ph">Standard 3 Phase</option>
                       <option value="high speed">HiSpeed</option>
                       <option value="high usage">HiUsage</option>
                     </select>
@@ -1395,8 +1477,11 @@
 
         <!-- Pinned Cell Breakdown -->
         <div id="breakdownBar" class="breakdown-bar">
-          <div id="breakdownValues" class="breakdown-values"></div>
-          <button id="clearPinBtn" class="btn small" type="button">Unpin Cell</button>
+          <div class="breakdown-header-row">
+            <div id="breakdownValues" class="breakdown-values"></div>
+            <button id="clearPinBtn" class="btn small" type="button">Unpin Cell</button>
+          </div>
+          <div id="breakdownOrdersWrap" class="breakdown-orders-wrap" style="display:none;"></div>
         </div>
 
         <!-- Table Card with Zoom & Fit Toolbar -->
@@ -1459,7 +1544,7 @@
             </div>
             <div class="hint-box" style="max-width:780px; margin:0 auto;">
               <strong>Expected Sales Headers:</strong><br />
-              <code>distributor_name</code>, <code>order_id</code>, <code>order_date</code>, <code>clear_opening_width</code>, <code>clear_opening_height</code>, <code>stock_code</code>, <code>power_code</code>, <strong>Column H</strong> (<code>drive_range</code>: <code>Standard</code> / <code>HiSpeed</code> / <code>HiUsage</code>), <code>drive_name</code>, <code>price_after_discount</code>, <code>discount_amount</code>, <code>retail_price</code>, <code>discount</code>, <code>quantity</code>, <code>line_total</code>.<br />
+              <code>distributor_name</code>, <code>order_id</code>, <code>order_date</code>, <code>clear_opening_width</code>, <code>clear_opening_height</code>, <code>stock_code</code>, <strong>Column G</strong> (<code>power_code</code>: <code>1</code> / <code>3</code> phase), <strong>Column H</strong> (<code>drive_range</code>: <code>Standard</code> / <code>HiSpeed</code> / <code>HiUsage</code>), <code>drive_name</code>, <code>end_plate_size</code>, <code>price_after_discount</code>, <code>discount_amount</code>, <code>retail_price</code>, <code>discount</code>, <code>quantity</code>, <code>line_total</code>.<br />
               Tip: If you upload a sales CSV/Excel file with <code>sales</code> or <code>orders</code> in the filename to your GitHub repository (<code>rob-hyrons/Cost-up</code>), it will load automatically alongside the workbook.
             </div>
           </div>
@@ -1515,14 +1600,16 @@
         oldPricesFlat: {},
         oldPricesByType: { "standard": {}, "high speed": {}, "high usage": {} },
 
-        // Sales Data State (filtered dynamically by Column H drive type)
+        // Sales Data State (filtered dynamically by Column H drive type & Column G / Drive Name phase)
         salesOverlayActive: false,
         salesMode: "qty", // "qty" | "net" | "actual_net" | "diff" | "orders"
+        salesSort: { key: null, dir: "asc" },
         salesDataLoaded: false,
         salesFileName: "",
         salesSourceLabel: "",
         salesHasDriveType: false,
-        salesDriveFilter: "all", // "all" | "standard" | "high speed" | "high usage"
+        salesHasPhaseInfo: false,
+        salesDriveFilter: "all", // "all" | "standard" | "standard_1ph" | "standard_3ph" | "high speed" | "high usage"
         snapSalesToBands: true,
 
         salesAllOrders: [],
@@ -1629,6 +1716,7 @@
 
       const breakdownBar = document.getElementById("breakdownBar");
       const breakdownValues = document.getElementById("breakdownValues");
+      const breakdownOrdersWrap = document.getElementById("breakdownOrdersWrap");
       const clearPinBtn = document.getElementById("clearPinBtn");
 
       const tableToolbar = document.getElementById("tableToolbar");
@@ -1692,7 +1780,7 @@
       lockBtn.addEventListener("click", lockApp);
 
       // ==========================================================
-      // SALES SPREADSHEET PARSING & COLUMN H FILTERING
+      // SALES SPREADSHEET PARSING & COLUMN H / PHASE FILTERING
       // ==========================================================
       function decodeBufferSmart(arrayBuffer) {
         const utf8 = new TextDecoder("utf-8").decode(arrayBuffer);
@@ -1751,6 +1839,55 @@
         return rawFallback || "—";
       }
 
+      function formatDriveFilterLabel(filterVal) {
+        if (filterVal === "standard") return "Standard";
+        if (filterVal === "standard_1ph") return "Standard 1 Phase";
+        if (filterVal === "standard_3ph") return "Standard 3 Phase";
+        if (filterVal === "high speed") return "HiSpeed";
+        if (filterVal === "high usage") return "HiUsage";
+        return "All Drive Types";
+      }
+
+      function getBaseMotorTypeFromFilter(filterVal) {
+        if (filterVal === "standard" || filterVal === "standard_1ph" || filterVal === "standard_3ph") {
+          return "standard";
+        }
+        if (filterVal === "high speed" || filterVal === "high usage") {
+          return filterVal;
+        }
+        return state.selectedMotorType;
+      }
+
+      function detectPhase(powerCode, driveName) {
+        const p = cleanText(powerCode).toLowerCase();
+        if (p) {
+          if (
+            /^(1|1\s*p|1\s*ph|1\s*phase|single(\s*phase)?|sp|230v?|240v?)$/i.test(p) ||
+            /\b(1\s*ph|1\s*phase|single\s*phase)\b/i.test(p) ||
+            /(?:^|[\s\-_\/])1$/i.test(p)
+          ) {
+            return "1";
+          }
+          if (
+            /^(3|3\s*p|3\s*ph|3\s*phase|three(\s*phase)?|tp|400v?|415v?)$/i.test(p) ||
+            /\b(3\s*ph|3\s*phase|three\s*phase)\b/i.test(p) ||
+            /(?:^|[\s\-_\/])3$/i.test(p)
+          ) {
+            return "3";
+          }
+        }
+
+        const dn = cleanText(driveName).toLowerCase();
+        if (dn) {
+          if (/\b(1\s*ph|1\s*phase|single\s*phase)\b/i.test(dn)) return "1";
+          if (/\b(3\s*ph|3\s*phase|three\s*phase)\b/i.test(dn)) return "3";
+          const endMatch = dn.match(/(?:^|[\s\-_\/(])(1|3)(?:\s*(?:ph|phase)?(?:\s*motor)?)?[\s)\]]*$/i);
+          if (endMatch) return endMatch[1];
+        }
+
+        return "";
+      }
+
       function resolveBand(val, bands, snapEnabled) {
         if (!snapEnabled || !bands || bands.length === 0) return val;
         for (let i = 0; i < bands.length; i++) {
@@ -1768,8 +1905,16 @@
         let maxQty = 0;
 
         for (const order of orders) {
-          if (driveFilter !== "all" && state.salesHasDriveType) {
-            if (order.driveType !== driveFilter) continue;
+          if (driveFilter !== "all") {
+            if (driveFilter === "standard_1ph") {
+              if (state.salesHasDriveType && order.driveType !== "standard") continue;
+              if (order.phase !== "1") continue;
+            } else if (driveFilter === "standard_3ph") {
+              if (state.salesHasDriveType && order.driveType !== "standard") continue;
+              if (order.phase !== "3") continue;
+            } else if (state.salesHasDriveType) {
+              if (order.driveType !== driveFilter) continue;
+            }
           }
 
           const h = resolveBand(order.height, state.heights, snapEnabled);
@@ -1851,8 +1996,8 @@
 
         const totalAllQty = state.salesAllOrders.reduce((s, o) => s + o.qty, 0);
         salesBadge.className = "badge green";
-        if (state.salesHasDriveType && state.salesDriveFilter !== "all" && state.activeTab === "sales") {
-          salesBadge.textContent = `2026 Sales (${formatDriveLabel(state.salesDriveFilter)}): ${mainAgg.totalQty} / ${totalAllQty} units`;
+        if ((state.salesHasDriveType || state.salesHasPhaseInfo) && state.salesDriveFilter !== "all" && state.activeTab === "sales") {
+          salesBadge.textContent = `2026 Sales (${formatDriveFilterLabel(state.salesDriveFilter)}): ${mainAgg.totalQty} / ${totalAllQty} units`;
         } else {
           salesBadge.textContent = `2026 Sales: ${totalAllQty} units (${state.salesAllOrders.length} orders)`;
         }
@@ -1881,45 +2026,49 @@
         const header = rows[headerRowIdx].map(c => cleanText(c).toLowerCase());
 
         const custIdx = findColIdx(header, [
-          h => h === "distributor_name",
+          h => h === "distributor_name" || h === "distributor name",
           h => h.includes("distributor"),
           h => h.includes("trading name"),
           h => h.includes("customer")
         ]);
         const orderIdx = findColIdx(header, [
-          h => h === "order_id",
-          h => h.includes("order_id"),
+          h => h === "order_id" || h === "order id",
+          h => h.includes("order_id") || h.includes("order id"),
           h => h.includes("order no"),
           h => h.includes("order") && !h.includes("date")
         ]);
         const dateIdx = findColIdx(header, [
-          h => h === "order_date",
-          h => h.includes("order_date"),
-          h => h.includes("order date"),
+          h => h === "order_date" || h === "order date",
+          h => h.includes("order_date") || h.includes("order date"),
           h => h.includes("date")
         ]);
         const wIdx = findColIdx(header, [
-          h => h === "clear_opening_width",
-          h => h.startsWith("clear_opening_wid"),
+          h => h === "clear_opening_width" || h === "clear opening width",
+          h => h.startsWith("clear_opening_wid") || h.startsWith("clear opening wid"),
           h => h === "width band" || h === "width_band",
           h => h.includes("width")
         ]);
         const hIdx = findColIdx(header, [
-          h => h === "clear_opening_height",
-          h => h.startsWith("clear_opening_hei"),
-          h => h.startsWith("clear_op") && !h.includes("wid"),
+          h => h === "clear_opening_height" || h === "clear opening height",
+          h => h.startsWith("clear_opening_hei") || h.startsWith("clear opening hei"),
+          h => (h.startsWith("clear_op") || h.startsWith("clear op")) && !h.includes("wid"),
           h => h === "height band" || h === "height_band",
           h => h.includes("height")
         ]);
         const codeIdx = findColIdx(header, [
-          h => h === "stock_code",
-          h => h.includes("stock_code"),
-          h => h.includes("stock code")
+          h => h === "stock_code" || h === "stock code",
+          h => h.includes("stock_code") || h.includes("stock code")
         ]);
-        const powerIdx = findColIdx(header, [
-          h => h === "power_code",
-          h => h.startsWith("power_co")
+
+        // Column G (index 6): Power Code / Phase (1 phase or 3 phase)
+        let powerIdx = findColIdx(header, [
+          h => h === "power_code" || h === "power code",
+          h => h.startsWith("power_co") || h.startsWith("power co"),
+          h => h === "phase" || h.includes("phase")
         ]);
+        if (powerIdx === -1 && header.length > 6) {
+          powerIdx = 6;
+        }
 
         // Column H (index 7): Motor drive type (Standard / HiSpeed / HiUsage)
         let driveTypeIdx = findColIdx(header, [
@@ -1936,25 +2085,29 @@
         }
 
         const driveNameIdx = findColIdx(header, [
-          h => h === "drive_name",
-          h => h.includes("drive_name")
+          h => h === "drive_name" || h === "drive name",
+          h => h.includes("drive_name") || h.includes("drive name")
+        ]);
+        const endPlateIdx = findColIdx(header, [
+          h => h === "end_plate_size" || h === "end plate size" || h === "endplate_size",
+          h => h.includes("end_plate") || h.includes("end plate") || h.includes("endplate")
         ]);
 
         // Net price column: price_after_discount
         const netPriceIdx = findColIdx(header, [
-          h => h === "price_after_discount",
-          h => h.includes("price_after_discount"),
-          h => h.startsWith("price_after_discou"),
+          h => h === "price_after_discount" || h === "price after discount",
+          h => h.includes("price_after_discount") || h.includes("price after discount"),
+          h => h.startsWith("price_after_discou") || h.startsWith("price after discou"),
           h => h.includes("sell price"),
           h => h === "net_price" || h === "net price"
         ]);
         const discountAmtIdx = findColIdx(header, [
-          h => h === "discount_amount",
-          h => h.startsWith("discount_amou")
+          h => h === "discount_amount" || h === "discount amount",
+          h => h.startsWith("discount_amou") || h.startsWith("discount amou")
         ]);
         const retailPriceIdx = findColIdx(header, [
-          h => h === "retail_price",
-          h => h.startsWith("retail_p"),
+          h => h === "retail_price" || h === "retail price",
+          h => h.startsWith("retail_p") || h.startsWith("retail p"),
           h => h.includes("retail") && h.includes("price")
         ]);
         const discountPctIdx = findColIdx(header, [
@@ -1967,12 +2120,13 @@
           h => h === "qty" || h.includes("qty")
         ]);
         const lineTotalIdx = findColIdx(header, [
-          h => h === "line_total",
-          h => h.startsWith("line_tot")
+          h => h === "line_total" || h === "line total",
+          h => h.startsWith("line_tot") || h.startsWith("line tot")
         ]);
 
         const ordersList = [];
         let hasDriveType = false;
+        let hasPhaseInfo = false;
 
         for (let i = headerRowIdx + 1; i < rows.length; i++) {
           const row = rows[i];
@@ -1984,9 +2138,14 @@
 
           const q = parseQtyVal(row[qIdx >= 0 ? qIdx : 23]);
 
+          const rawPower = powerIdx >= 0 ? cleanText(row[powerIdx]) : "";
           const rawDrive = driveTypeIdx >= 0 ? cleanText(row[driveTypeIdx]) : "";
           const normalizedDrive = normalizeMotorType(rawDrive);
           if (normalizedDrive) hasDriveType = true;
+
+          const driveNameVal = driveNameIdx >= 0 ? cleanText(row[driveNameIdx]) : "";
+          const phaseVal = detectPhase(rawPower, driveNameVal);
+          if (phaseVal) hasPhaseInfo = true;
 
           const priceAfterDiscount = netPriceIdx >= 0 ? parseCurrencyOrNull(row[netPriceIdx]) : null;
           const retailPrice = retailPriceIdx >= 0 ? parseCurrencyOrNull(row[retailPriceIdx]) : null;
@@ -2004,10 +2163,12 @@
             orderDate: dateIdx >= 0 ? cleanText(row[dateIdx]) : "",
             customer: custIdx >= 0 ? cleanText(row[custIdx]) : "",
             stockCode: codeIdx >= 0 ? cleanText(row[codeIdx]) : "",
-            powerCode: powerIdx >= 0 ? cleanText(row[powerIdx]) : "",
+            powerCode: rawPower,
+            phase: phaseVal,
             driveType: normalizedDrive,
             driveTypeRaw: rawDrive,
-            driveName: driveNameIdx >= 0 ? cleanText(row[driveNameIdx]) : "",
+            driveName: driveNameVal,
+            endPlateSize: endPlateIdx >= 0 ? cleanText(row[endPlateIdx]) : "",
             priceAfterDiscount,
             discountAmount,
             retailPrice,
@@ -2022,12 +2183,13 @@
 
         state.salesAllOrders = ordersList;
         state.salesHasDriveType = hasDriveType;
+        state.salesHasPhaseInfo = hasPhaseInfo;
         state.salesDataLoaded = true;
         state.salesFileName = fileName || "Sales Spread";
         state.salesSourceLabel = sourceLabel || "";
 
-        salesDriveSelect.disabled = !hasDriveType;
-        if (!hasDriveType) {
+        salesDriveSelect.disabled = !(hasDriveType || hasPhaseInfo);
+        if (!hasDriveType && !hasPhaseInfo) {
           state.salesDriveFilter = "all";
           salesDriveSelect.value = "all";
         }
@@ -2460,7 +2622,8 @@
         oldBadge.textContent = `Old Prices: ${loadedCount} cells`;
         oldBadge.style.display = "inline-flex";
       }
-	  function updateExportButtonState() {
+
+      function updateExportButtonState() {
         if (state.activeTab === "sales") {
           exportBtn.disabled = !state.salesDataLoaded;
         } else {
@@ -2799,7 +2962,7 @@
           huMarginCard.classList.add("active-motor-margin");
         } else {
           const activeType = (state.activeTab === "sales" && state.salesDriveFilter !== "all")
-            ? state.salesDriveFilter
+            ? getBaseMotorTypeFromFilter(state.salesDriveFilter)
             : state.selectedMotorType;
           stdMarginCard.classList.toggle("active-motor-margin", activeType === "standard");
           hsMarginCard.classList.toggle("active-motor-margin", activeType === "high speed");
@@ -3101,8 +3264,8 @@
             salesMaxLabel.textContent = `${state.salesOverlayMaxQty} Units Max (${state.salesHasDriveType ? typeLabel : "All"})`;
           }
         } else if (state.activeTab === "sales") {
-          const driveLabel = state.salesHasDriveType
-            ? (state.salesDriveFilter === "all" ? "All Drive Types (Col H)" : `Col H: ${formatDriveLabel(state.salesDriveFilter)}`)
+          const driveLabel = (state.salesHasDriveType || state.salesHasPhaseInfo)
+            ? (state.salesDriveFilter === "all" ? "All Drive Types" : formatDriveFilterLabel(state.salesDriveFilter))
             : "All Rows";
           const salesMarginSummary = state.salesDriveFilter === "all"
             ? `Base+Ctrls ${sanitizePct(state.baseMarginPct)}% · Std ${sanitizePct(state.motorMargins["standard"])}% · HS ${sanitizePct(state.motorMargins["high speed"])}% · HU ${sanitizePct(state.motorMargins["high usage"])}%`
@@ -3387,13 +3550,103 @@
       // ==========================================================
       // SALES TAB RENDERING (QTY, NEW NET, ACTUAL NET, DIFF, ORDERS)
       // ==========================================================
+      function parseOrderDateMs(str) {
+        const s = cleanText(str);
+        if (!s) return null;
+        const ukMatch = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?$/);
+        if (ukMatch) {
+          const p1 = parseInt(ukMatch[1], 10);
+          const p2 = parseInt(ukMatch[2], 10);
+          let yr = parseInt(ukMatch[3], 10);
+          if (yr < 100) yr += 2000;
+          const day = p2 > 12 ? p2 : p1;
+          const month = p2 > 12 ? p1 : p2;
+          const hr = ukMatch[4] ? parseInt(ukMatch[4], 10) : 0;
+          const min = ukMatch[5] ? parseInt(ukMatch[5], 10) : 0;
+          const sec = ukMatch[6] ? parseInt(ukMatch[6], 10) : 0;
+          const d = new Date(yr, month - 1, day, hr, min, sec);
+          if (!Number.isNaN(d.getTime())) return d.getTime();
+        }
+        const parsed = Date.parse(s);
+        return Number.isNaN(parsed) ? null : parsed;
+      }
+
+      function getSortedSalesOrders() {
+        const list = [...state.salesFilteredOrders];
+        const { key, dir } = state.salesSort;
+        if (!key) return list;
+
+        const mult = dir === "desc" ? -1 : 1;
+
+        function getSortVal(o) {
+          switch (key) {
+            case "orderNo": return o.orderNo || "";
+            case "orderDate": return parseOrderDateMs(o.orderDate);
+            case "customer": return o.customer || "";
+            case "size": return { w: o.width, h: o.height };
+            case "stockCode": return o.stockCode || "";
+            case "powerCode": return o.powerCode || "";
+            case "driveType": return formatDriveLabel(o.driveType, o.driveTypeRaw);
+            case "driveName": return o.driveName || "";
+            case "endPlateSize": return o.endPlateSize || "";
+            case "qty": return o.qty;
+            case "retailPrice": return o.retailPrice;
+            case "discountPct": {
+              if (!o.discountPct) return null;
+              const n = parseFloat(String(o.discountPct).replace(/[^0-9.-]/g, ""));
+              return Number.isFinite(n) ? n : null;
+            }
+            case "discountAmount": return o.discountAmount;
+            case "priceAfterDiscount": return o.priceAfterDiscount;
+            case "lineTotal": return o.lineTotal;
+            default: return "";
+          }
+        }
+
+        list.sort((a, b) => {
+          const va = getSortVal(a);
+          const vb = getSortVal(b);
+
+          const emptyA = va === null || va === undefined || va === "";
+          const emptyB = vb === null || vb === undefined || vb === "";
+          if (emptyA && emptyB) return 0;
+          if (emptyA) return 1;
+          if (emptyB) return -1;
+
+          if (key === "size") {
+            const diffW = va.w - vb.w;
+            return (diffW !== 0 ? diffW : (va.h - vb.h)) * mult;
+          }
+
+          if (typeof va === "number" && typeof vb === "number") {
+            return (va - vb) * mult;
+          }
+
+          return String(va).localeCompare(String(vb), undefined, {
+            numeric: true,
+            sensitivity: "base"
+          }) * mult;
+        });
+
+        return list;
+      }
+
       function renderSalesTab() {
         if (state.salesMode === "orders") {
           updateToolbarLabels(0);
           matrixTable.style.display = "none";
           ordersLogContainer.style.display = "block";
 
-          const rowsHtml = state.salesFilteredOrders.map(o => {
+          const sortedOrders = getSortedSalesOrders();
+          const { key: sortKey, dir: sortDir } = state.salesSort;
+
+          function sortTh(colKey, label) {
+            const isActive = sortKey === colKey;
+            const arrow = isActive ? (sortDir === "asc" ? "▲" : "▼") : "⇅";
+            return `<th class="sortable${isActive ? " sort-active" : ""}" data-sort-key="${colKey}">${label}<span class="sort-indicator">${arrow}</span></th>`;
+          }
+
+          const rowsHtml = sortedOrders.map(o => {
             const bandInfo = (state.snapSalesToBands && state.heights.length > 0 && (o.bandWidth !== o.width || o.bandHeight !== o.height))
               ? ` <span style="color:var(--text-muted); font-size:0.74rem;">(Band ${o.bandWidth}×${o.bandHeight})</span>`
               : "";
@@ -3407,11 +3660,14 @@
                 <td>${escapeHtml(o.customer || '—')}</td>
                 <td><strong>${o.width} × ${o.height}</strong>${bandInfo}</td>
                 <td><code>${escapeHtml(o.stockCode || '—')}</code></td>
+                <td>${escapeHtml(o.powerCode || '—')}</td>
                 <td><span class="badge ${driveBadgeClass}">${escapeHtml(driveLabel)}</span></td>
                 <td>${escapeHtml(o.driveName || '—')}</td>
+                <td>${escapeHtml(o.endPlateSize || '—')}</td>
                 <td><span class="badge ${o.qty > 1 ? 'purple' : ''}">${o.qty}</span></td>
                 <td>${o.retailPrice !== null ? formatGBP(o.retailPrice) : '—'}</td>
                 <td>${escapeHtml(o.discountPct || '—')}</td>
+                <td>${o.discountAmount !== null ? formatGBP(o.discountAmount) : '—'}</td>
                 <td><strong>${o.priceAfterDiscount !== null ? formatGBP(o.priceAfterDiscount) : '—'}</strong></td>
                 <td>${o.lineTotal !== null ? formatGBP(o.lineTotal) : '—'}</td>
               </tr>
@@ -3422,22 +3678,25 @@
             <table class="orders-table">
               <thead>
                 <tr>
-                  <th>Order ID</th>
-                  <th>Order Date</th>
-                  <th>Distributor</th>
-                  <th>Clear Opening (W × H)</th>
-                  <th>Stock Code</th>
-                  <th>Drive Type (Col H)</th>
-                  <th>Drive Name</th>
-                  <th>Qty</th>
-                  <th>Retail Price</th>
-                  <th>Discount</th>
-                  <th>Price After Discount</th>
-                  <th>Line Total</th>
+                  ${sortTh("orderNo", "Order ID")}
+                  ${sortTh("orderDate", "Order Date")}
+                  ${sortTh("customer", "Distributor")}
+                  ${sortTh("size", "Clear Opening (W × H)")}
+                  ${sortTh("stockCode", "Stock Code")}
+                  ${sortTh("powerCode", "Power Code (Col G)")}
+                  ${sortTh("driveType", "Drive Type (Col H)")}
+                  ${sortTh("driveName", "Drive Name")}
+                  ${sortTh("endPlateSize", "End Plate Size")}
+                  ${sortTh("qty", "Qty")}
+                  ${sortTh("retailPrice", "Retail Price")}
+                  ${sortTh("discountPct", "Discount")}
+                  ${sortTh("discountAmount", "Discount Amount")}
+                  ${sortTh("priceAfterDiscount", "Price After Discount")}
+                  ${sortTh("lineTotal", "Line Total")}
                 </tr>
               </thead>
               <tbody>
-                ${rowsHtml || `<tr><td colspan="12" style="text-align:center; padding:24px; color:var(--text-muted);">No orders match the selected Drive Type filter.</td></tr>`}
+                ${rowsHtml || `<tr><td colspan="15" style="text-align:center; padding:24px; color:var(--text-muted);">No orders match the selected Drive Type filter.</td></tr>`}
               </tbody>
             </table>
           `;
@@ -3822,7 +4081,7 @@
       });
 
       // ==========================================================
-      // HOVER & PIN EVENTS
+      // HOVER, PIN & SORT EVENTS
       // ==========================================================
       matrixTable.addEventListener("mouseover", (e) => {
         const td = e.target.closest("td.cell-data");
@@ -3857,9 +4116,24 @@
         updateBreakdown();
       });
 
+      ordersLogContainer.addEventListener("click", (e) => {
+        const th = e.target.closest("th[data-sort-key]");
+        if (!th) return;
+        const key = th.dataset.sortKey;
+        if (state.salesSort.key === key) {
+          state.salesSort.dir = state.salesSort.dir === "asc" ? "desc" : "asc";
+        } else {
+          state.salesSort.key = key;
+          state.salesSort.dir = "asc";
+        }
+        renderSalesTab();
+      });
+
       function updateBreakdown() {
         if (!state.pinned) {
           breakdownBar.classList.remove("visible");
+          breakdownOrdersWrap.style.display = "none";
+          breakdownOrdersWrap.innerHTML = "";
           return;
         }
         const { height, width } = state.pinned;
@@ -3871,12 +4145,16 @@
         if (state.activeTab === "sales") {
           if (!state.salesDataLoaded) {
             breakdownBar.classList.remove("visible");
+            breakdownOrdersWrap.style.display = "none";
+            breakdownOrdersWrap.innerHTML = "";
             return;
           }
           const salesEntry = state.salesMatrix[height]?.[width] || null;
           const evalRes = evaluateSalesCell(height, width, salesEntry);
           if (!evalRes) {
             breakdownBar.classList.remove("visible");
+            breakdownOrdersWrap.style.display = "none";
+            breakdownOrdersWrap.innerHTML = "";
             return;
           }
 
@@ -3889,16 +4167,69 @@
 
           breakdownValues.innerHTML = `
             <span>Size (W × H): <strong>${width} mm × ${height} mm</strong></span>
-            <span>Units Sold: <strong>${evalRes.qty}</strong> (${evalRes.orderCount} orders)</span>
+            <span>Units Sold: <strong>${evalRes.qty}</strong> (${evalRes.orderCount} order${evalRes.orderCount === 1 ? "" : "s"})</span>
             ${evalRes.hasSalesNet ? `<span>Avg price_after_discount: <strong>${formatGBP(evalRes.avgUnitActualNet)}</strong></span>` : ""}
             <span>Total Actual Net: <strong style="color:var(--purple);">${actualNetTotalText}</strong></span>
             ${evalRes.hasNewNet ? `<span>Avg Unit New Net: <strong>${formatGBP(evalRes.avgUnitNewNet)}</strong></span>` : ""}
             <span>Total New Net: <strong style="color:#b45309;">${newNetTotalText}</strong></span>
             <span>Net Diff (Actual → New): <strong style="color:${diffColor}; font-size:0.96rem;">${diffText}</strong></span>
           `;
+
+          const orderRowsHtml = salesEntry.orders.map(o => {
+            const driveLabel = formatDriveLabel(o.driveType, o.driveTypeRaw);
+            const driveBadgeClass = o.driveType === "high speed" ? "purple" : (o.driveType === "high usage" ? "orange" : "accent");
+            return `
+              <tr>
+                <td><strong>${escapeHtml(o.customer || "—")}</strong></td>
+                <td>${escapeHtml(o.orderNo || "—")}</td>
+                <td>${escapeHtml(o.orderDate || "—")}</td>
+                <td>${o.width} × ${o.height} mm</td>
+                <td><code>${escapeHtml(o.stockCode || "—")}</code></td>
+                <td>${escapeHtml(o.powerCode || "—")}</td>
+                <td><span class="badge ${driveBadgeClass}">${escapeHtml(driveLabel)}</span></td>
+                <td><strong>${escapeHtml(o.driveName || "—")}</strong></td>
+                <td><strong>${escapeHtml(o.endPlateSize || "—")}</strong></td>
+                <td>${o.qty}</td>
+                <td>${o.retailPrice !== null ? formatGBP(o.retailPrice) : "—"}</td>
+                <td>${escapeHtml(o.discountPct || "—")}</td>
+                <td><strong>${o.discountAmount !== null ? formatGBP(o.discountAmount) : "—"}</strong></td>
+                <td><strong>${o.priceAfterDiscount !== null ? formatGBP(o.priceAfterDiscount) : "—"}</strong></td>
+                <td>${o.lineTotal !== null ? formatGBP(o.lineTotal) : "—"}</td>
+              </tr>
+            `;
+          }).join("");
+
+          breakdownOrdersWrap.innerHTML = `
+            <table class="breakdown-orders-table">
+              <thead>
+                <tr>
+                  <th>Distributor Name</th>
+                  <th>Order ID</th>
+                  <th>Order Date</th>
+                  <th>Opening (W × H)</th>
+                  <th>Stock Code</th>
+                  <th>Power Code (Col G)</th>
+                  <th>Drive Type (Col H)</th>
+                  <th>Drive Name</th>
+                  <th>End Plate Size</th>
+                  <th>Qty</th>
+                  <th>Retail Price</th>
+                  <th>Discount</th>
+                  <th>Discount Amount</th>
+                  <th>Price After Discount</th>
+                  <th>Line Total</th>
+                </tr>
+              </thead>
+              <tbody>${orderRowsHtml}</tbody>
+            </table>
+          `;
+          breakdownOrdersWrap.style.display = "block";
           breakdownBar.classList.add("visible");
           return;
         }
+
+        breakdownOrdersWrap.style.display = "none";
+        breakdownOrdersWrap.innerHTML = "";
 
         const salesEntry = state.salesOverlayMatrix[height]?.[width] || null;
         const salesTypeNote = state.salesHasDriveType ? ` (${formatTypeLabel(state.selectedMotorType)})` : "";
@@ -4009,8 +4340,9 @@
       salesDriveSelect.addEventListener("change", () => {
         state.salesDriveFilter = salesDriveSelect.value;
         if (state.salesDriveFilter !== "all") {
-          state.selectedMotorType = state.salesDriveFilter;
-          motorTypeSelect.value = state.salesDriveFilter;
+          const baseMotor = getBaseMotorTypeFromFilter(state.salesDriveFilter);
+          state.selectedMotorType = baseMotor;
+          motorTypeSelect.value = baseMotor;
         }
         state.pinned = null;
         rebuildSalesAggregates();
@@ -4224,7 +4556,7 @@
           const lines = [];
           const driveSuffix = state.salesDriveFilter === "all"
             ? "All_Drives"
-            : formatDriveLabel(state.salesDriveFilter);
+            : formatDriveFilterLabel(state.salesDriveFilter).replace(/\s+/g, "_");
           let fileName = `2026_Sales_Quantity_${driveSuffix}.csv`;
 
           if (mode === "orders") {
@@ -4238,6 +4570,7 @@
               "power_code",
               "drive_range",
               "drive_name",
+              "end_plate_size",
               "quantity",
               "retail_price",
               "discount_amount",
@@ -4245,7 +4578,7 @@
               "price_after_discount",
               "line_total"
             ].join(","));
-            state.salesFilteredOrders.forEach(o => {
+            getSortedSalesOrders().forEach(o => {
               lines.push([
                 csvEscape(o.customer),
                 csvEscape(o.orderNo),
@@ -4256,6 +4589,7 @@
                 csvEscape(o.powerCode),
                 csvEscape(formatDriveLabel(o.driveType, o.driveTypeRaw)),
                 csvEscape(o.driveName),
+                csvEscape(o.endPlateSize),
                 o.qty,
                 o.retailPrice !== null ? o.retailPrice.toFixed(2) : "",
                 o.discountAmount !== null ? o.discountAmount.toFixed(2) : "",
